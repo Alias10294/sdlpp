@@ -2,10 +2,11 @@
 #define SDLPP_MAIN_MAIN_HPP
 
 #include <thread>
-#include "../init/main_thread.hpp"
+#include "../init.hpp"
+#include "../log.hpp"
 
 #if defined(SDL_MAIN_USE_CALLBACKS) || defined(SDL_MAIN_HANDLED) || defined(SDL_MAIN_NOIMPL)
-#error "sdl/main.hpp"
+#error "sdl/main/main.hpp"
 #endif
 
 #include <SDL3/SDL_main.h>
@@ -32,7 +33,7 @@ main(
     int     const argc,
     char ** const argv)
 {
-  main_thread_id = std::this_thread::get_id();
+  set_main_thread_to_this_thread();
 
   int res;
 

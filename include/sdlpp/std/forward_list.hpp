@@ -6,7 +6,8 @@
 
 namespace sdl
 {
-template<typename T>
+template<
+    typename T>
 using forward_list
 = std::forward_list<T, sdl::allocator<T>>;
 

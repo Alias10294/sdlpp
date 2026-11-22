@@ -6,7 +6,8 @@
 
 namespace sdl
 {
-template<typename T>
+template<
+    typename T>
 using deque
 = std::deque<T, sdl::allocator<T>>;
 

@@ -7,13 +7,7 @@ sdl::main(
     int    ,
     char **)
 {
-  std::cout << "start \n";
+  sdl::log("hello, world!");
 
-  auto sys = sdl::init<sdl::init_audio | sdl::init_video>();
-
-  sdl::run_on_main_thread(
-      []{ std::cout << "running ...\n"; });
-
-  std::cout << "finish\n";
   return 0;
 }

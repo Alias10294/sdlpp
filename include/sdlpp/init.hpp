@@ -35,7 +35,8 @@ namespace detail
 {
 [[nodiscard]] constexpr
 init_flags
-init_dependency_flags(init_flags flags)
+init_dependency_flags(
+    init_flags flags)
 noexcept
 {
   if (flags & init_gamepad)
@@ -97,7 +98,8 @@ requires
     throw sdl::error{};
 }
 
-template<typename Name>
+template<
+    typename Name>
 [[nodiscard]]
 std::optional<sdl::string>
 get_app_metadata_property(
@@ -116,6 +118,11 @@ namespace detail
 {
 inline std::thread::id main_thread_id
 {};
+
+inline
+void
+set_main_thread_to_this_thread()
+{ main_thread_id = std::this_thread::get_id(); }
 
 } // namespace detail
 
@@ -190,7 +197,8 @@ struct is_init_guard_for<
 { };
 
 
-template<init_flags Flags>
+template<
+    init_flags Flags>
 [[nodiscard]]
 init_guard<Flags>
 init()

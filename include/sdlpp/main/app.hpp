@@ -2,7 +2,7 @@
 #define SDLPP_MAIN_APP_HPP
 
 #if defined(SDL_MAIN_HANDLED) || defined(SDL_MAIN_NOIMPL)
-#error "sdl/app_main.hpp"
+#error "sdl/main/app.hpp"
 #endif
 
 #ifndef SDL_MAIN_USE_CALLBACKS
@@ -38,7 +38,7 @@ SDL_AppIterate(
 { }
 
 extern "C" SDLMAIN_DECLSPEC
-SDL_AppResult SDLCALL
+void SDLCALL
 SDL_AppQuit(
     void         *appstate,
     SDL_AppResult result)

@@ -5,13 +5,15 @@
 
 namespace sdl::detail
 {
-template<typename Char>
+template<
+    typename Char>
 [[nodiscard]]
 Char const *
 c_str(
     Char const *str)
 noexcept
-requires requires { std::char_traits<Char>{}; }
+requires
+    requires { std::char_traits<Char>{}; }
 { return str; }
 
 template<

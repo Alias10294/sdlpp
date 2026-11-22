@@ -5,16 +5,19 @@
 #include <concepts>
 #include <exception>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <type_traits>
 #include <utility>
 #include "detail/string.hpp"
+#include "std/list.hpp"
 #include "std/string.hpp"
 #include "error.hpp"
 
 namespace sdl
 {
-template<typename Name>
+template<
+    typename Name>
 [[nodiscard]]
 std::optional<sdl::string>
 get_hint(
@@ -27,7 +30,8 @@ get_hint(
   return std::optional<sdl::string>{std::in_place, value};
 }
 
-template<typename Name>
+template<
+    typename Name>
 [[nodiscard]]
 std::optional<bool>
 get_hint_as_bool(
@@ -44,11 +48,11 @@ noexcept
 }
 
 
-template<typename Name>
+template<
+    typename Name>
 [[nodiscard]]
 bool
-reset_hint(
-    Name const &name)
+reset_hint(Name const &name)
 { return SDL_ResetHint(detail::c_str(name)); }
 
 inline
@@ -99,7 +103,8 @@ set_hint_with_priority(
 }
 
 
-template<typename Fn>
+template<
+    typename Fn>
 requires std::invocable<
     Fn         &,
     char const *,
@@ -140,8 +145,12 @@ public:
       Name const &name,
       F         &&fn)
   requires
-      std::constructible_from<Fn, F &&>
-   && std::same_as<decltype(detail::c_str(name)), char const *>
+      std::constructible_from<
+          Fn,
+          F &&>
+   && std::same_as<
+          decltype(detail::c_str(name)),
+          char const *>
     : m_name{detail::c_str(name)}
     , m_fn  {std::forward<F>(fn)}
   {
@@ -207,6 +216,92 @@ observe_hint(
   return hint_observer<std::decay_t<Fn>>{
       std::forward<Name>(name),
       std::forward<Fn  >(fn  )};
+}
+
+
+namespace detail::hint
+{
+template<
+    typename Fn>
+inline sdl::list<std::decay_t<Fn>> callbacks
+{};
+
+template<
+    typename Fn>
+inline std::mutex mutex
+{};
+
+
+template<
+    typename Fn>
+void SDLCALL
+callback(
+    void       *userdata,
+    char const *name,
+    char const *old_value,
+    char const *new_value)
+noexcept
+{
+  try
+  {
+    std::invoke(
+        *static_cast<std::decay_t<Fn> *>(userdata),
+        name,
+        old_value,
+        new_value);
+  }
+  catch (...)
+  { std::terminate(); }
+}
+
+} // namespace detail::hint
+
+template<
+    typename Name,
+    typename Fn>
+void
+observe_hint_permanently(
+    Name &&name,
+    Fn   &&fn)
+requires
+    std::same_as<
+        decltype(detail::c_str(name)),
+        char const *>
+ && std::constructible_from<
+        std::decay_t<Fn>,
+        Fn &&>
+ && std::invocable<
+        std::decay_t<Fn> &,
+        char const *,
+        char const *,
+        char const *>
+{
+  using decayed_fn = std::decay_t<Fn>;
+  using iterator   = decltype(detail::hint::callbacks<decayed_fn>)::iterator;
+
+  auto    &callbacks{detail::hint::callbacks<decayed_fn>};
+  auto    &mutex    {detail::hint::mutex    <decayed_fn>};
+  iterator it;
+
+  { std::lock_guard lock{mutex};
+    it = callbacks.emplace(
+        callbacks.end(),
+        std::forward<Fn>(fn));
+  }
+
+  if (!SDL_AddHintCallback(
+      detail::c_str(name),
+      &detail::hint::callback<decayed_fn>,
+      std::addressof(*it)))
+  {
+    sdl::error err{};
+
+    { std::lock_guard lock{mutex};
+      callbacks.erase(it);
+    }
+
+    throw err;
+  }
 }
 
 

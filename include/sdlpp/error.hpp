@@ -3,6 +3,7 @@
 
 #include "SDL3/SDL_error.h"
 #include <format>
+#include <iterator>
 #include <locale>
 #include <stdexcept>
 #include <string_view>
@@ -33,7 +34,8 @@ clear_error()
 noexcept
 { SDL_ClearError(); }
 
-template<typename ...Args>
+template<
+    typename ...Args>
 bool
 set_error(
     std::format_string<Args ...> fmt,
@@ -44,14 +46,15 @@ set_error(
 
   std::format_to(
       std::back_inserter(msg),
-      fmt,
+      std::move(fmt),
       std::forward<Args>(args)...);
   return SDL_SetError(
       "%s",
       msg.c_str());
 }
 
-template<typename ...Args>
+template<
+    typename ...Args>
 bool
 set_error(
     std::locale           const &loc,
@@ -64,7 +67,7 @@ set_error(
   std::format_to(
       std::back_inserter(msg),
       loc,
-      fmt,
+      std::move(fmt),
       std::forward<Args>(args)...);
   return SDL_SetError(
       "%s",

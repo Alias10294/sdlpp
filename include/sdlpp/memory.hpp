@@ -10,7 +10,8 @@
 
 namespace sdl
 {
-template<typename T>
+template<
+    typename T>
 requires
     std::is_object_v<T>
  && std::same_as<T, std::remove_cv_t<T>>
@@ -42,14 +43,17 @@ public:
   noexcept
   = default;
 
-  template<typename U>
+  template<
+      typename U>
   constexpr
-  allocator(allocator<U>)
+  allocator(
+      allocator<U>)
   noexcept
   { }
 
 
-  template<typename U>
+  template<
+      typename U>
   friend constexpr
   bool
   operator==(
@@ -61,8 +65,10 @@ public:
 
   [[nodiscard]] static
   T *
-  allocate(std::size_t n)
-  requires requires { sizeof(T); }
+  allocate(
+      std::size_t n)
+  requires
+      requires { sizeof(T); }
   {
     if (n > s_max_size())
       throw std::bad_array_new_length{};
@@ -85,9 +91,12 @@ public:
 
   static
   void
-  deallocate(T *ptr, std::size_t)
+  deallocate(
+      T *ptr,
+      std::size_t)
   noexcept
-  requires requires { sizeof(T); }
+  requires
+      requires { sizeof(T); }
   {
     if constexpr (s_is_default_aligned())
       SDL_free(ptr);
@@ -113,7 +122,7 @@ struct memory_functions
 
 [[nodiscard]] inline
 memory_functions
-get_original_memory_functions()
+get_default_memory_functions()
 noexcept
 {
   memory_functions fns;

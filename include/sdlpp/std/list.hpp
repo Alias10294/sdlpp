@@ -6,7 +6,8 @@
 
 namespace sdl
 {
-template<typename T>
+template<
+    typename T>
 using list
 = std::list<T, sdl::allocator<T>>;
 

@@ -1,7 +1,7 @@
 #ifndef SDLPP_SDL_HPP
 #define SDLPP_SDL_HPP
 
-#include "std/std.hpp"
+#include "detail/detail.hpp"
 #include "error.hpp"
 #include "init.hpp"
 #include "memory.hpp"

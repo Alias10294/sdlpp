@@ -6,7 +6,8 @@
 
 namespace sdl
 {
-template<typename T>
+template<
+    typename T>
 using vector
 = std::vector<T, sdl::allocator<T>>;
 
