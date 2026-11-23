@@ -1,9 +1,7 @@
 #ifndef SDLPP_MAIN_MAIN_HPP
 #define SDLPP_MAIN_MAIN_HPP
 
-#include <thread>
 #include "../init.hpp"
-#include "../log.hpp"
 
 #if defined(SDL_MAIN_USE_CALLBACKS) || defined(SDL_MAIN_HANDLED) || defined(SDL_MAIN_NOIMPL)
 #error "sdl/main/main.hpp"
@@ -28,21 +26,33 @@ main(
 namespace sdl::detail
 {
 inline
+void
+before_main()
+noexcept
+{ set_main_thread_to_this_thread(); }
+
+inline
+void
+after_main()
+noexcept
+{ SDL_Quit(); }
+
+inline
 int
 main(
     int     const argc,
     char ** const argv)
 {
-  set_main_thread_to_this_thread();
+  before_main();
 
   int res;
 
   try
   { res = sdl::main(argc, argv); }
   catch (...)
-  { SDL_Quit(); return EXIT_FAILURE; }
+  { after_main(); return EXIT_FAILURE; }
 
-  SDL_Quit();
+  after_main();
   return res;
 }
 

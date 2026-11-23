@@ -52,7 +52,8 @@ enum class log_category
 
 inline
 void
-set_log_priorities(log_priority priority)
+set_log_priorities(
+    log_priority priority)
 noexcept
 { SDL_SetLogPriorities(static_cast<SDL_LogPriority>(priority)); }
 
@@ -75,7 +76,8 @@ template<
     typename Category>
 [[nodiscard]]
 log_priority
-get_log_priority(Category category)
+get_log_priority(
+    Category category)
 noexcept
 requires
     requires { static_cast<int>(category); }
@@ -260,9 +262,10 @@ struct output_function_deleter
   {};
 
   void
-  operator()(void *fn) const
+  operator()(
+      void *fn) const
   noexcept
-  { if (fn) destroy(fn); }
+  { if (fn) this->destroy(fn); }
 };
 
 template<
@@ -316,7 +319,7 @@ struct output_function_manager
   ~output_function_manager()
   noexcept
   {
-    if (fn)
+    if (this->fn)
     {
       SDL_SetLogOutputFunction(
           SDL_GetDefaultLogOutputFunction(),

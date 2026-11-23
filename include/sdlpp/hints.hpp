@@ -52,7 +52,8 @@ template<
     typename Name>
 [[nodiscard]]
 bool
-reset_hint(Name const &name)
+reset_hint(
+    Name const &name)
 { return SDL_ResetHint(detail::c_str(name)); }
 
 inline
@@ -155,7 +156,7 @@ public:
     , m_fn  {std::forward<F>(fn)}
   {
     if (!SDL_AddHintCallback(
-        m_name,
+        this->m_name,
         &s_callback,
         static_cast<void *>(this)))
       throw sdl::error{};
@@ -189,7 +190,7 @@ public:
   noexcept
   {
     SDL_RemoveHintCallback(
-        m_name,
+        this->m_name,
         &s_callback,
         static_cast<void *>(this));
   }

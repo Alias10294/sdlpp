@@ -1,4 +1,5 @@
 #include <iostream>
+#include <thread>
 #include <sdlpp/sdl.hpp>
 #include <sdlpp/main/main.hpp>
 
@@ -7,7 +8,32 @@ sdl::main(
     int    ,
     char **)
 {
-  sdl::log("hello, world!");
+  auto        ev {sdl::init<sdl::init_events>()};
+  std::atomic cnt{0};
+  std::thread t1 {
+      [&]
+      {
+        sdl::run_on_main_thread(
+            ev,
+            [&]{ std::cout << "[sync]  hello, world !"; cnt.fetch_add(1); });
+      }};
+  std::thread t2 {
+      [&]
+      {
+        sdl::async_run_on_main_thread(
+            ev,
+            [&]{ std::cout << "[async] hello, world !"; cnt.fetch_add(1); });
+      }};
+
+  while (cnt.load() < 2)
+  {
+    SDL_PumpEvents();
+
+    std::this_thread::sleep_for(std::chrono::milliseconds{1});
+  }
+
+  t1.join();
+  t2.join();
 
   return 0;
 }
