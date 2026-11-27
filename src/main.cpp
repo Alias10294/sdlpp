@@ -3,6 +3,8 @@
 #include <sdlpp/sdl.hpp>
 #include <sdlpp/main/main.hpp>
 
+#include "sdlpp/hints.hpp"
+
 int
 sdl::main(
     int    ,
@@ -15,14 +17,14 @@ sdl::main(
       {
         sdl::run_on_main_thread(
             ev,
-            [&]{ std::cout << "[sync]  hello, world !"; cnt.fetch_add(1); });
+            [&]{ std::cout << "[sync ] hello, world !\n"; cnt.fetch_add(1); });
       }};
   std::thread t2 {
       [&]
       {
         sdl::async_run_on_main_thread(
             ev,
-            [&]{ std::cout << "[async] hello, world !"; cnt.fetch_add(1); });
+            [&]{ std::cout << "[async] hello, world !\n"; cnt.fetch_add(1); });
       }};
 
   while (cnt.load() < 2)

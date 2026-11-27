@@ -5,6 +5,7 @@
 #include <concepts>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <type_traits>
@@ -21,9 +22,11 @@ template<
 [[nodiscard]]
 std::optional<sdl::string>
 get_hint(
-    Name const &name)
+    Name &&name)
+requires
+    detail::string::as_c<Name>
 {
-  auto value{SDL_GetHint(detail::c_str(name))};
+  auto value{SDL_GetHint(detail::string::get_c(std::forward<Name>(name)))};
   if (!value)
     return std::nullopt;
 
@@ -35,10 +38,12 @@ template<
 [[nodiscard]]
 std::optional<bool>
 get_hint_as_bool(
-    Name const &name)
+    Name &&name)
 noexcept
+requires
+    detail::string::as_c<Name>
 {
-  auto value{SDL_GetHint(detail::c_str(name))};
+  auto value{SDL_GetHint(detail::string::get_c(std::forward<Name>(name)))};
   if (!value)
     return std::nullopt;
   if (!*value)
@@ -53,8 +58,10 @@ template<
 [[nodiscard]]
 bool
 reset_hint(
-    Name const &name)
-{ return SDL_ResetHint(detail::c_str(name)); }
+    Name &&name)
+requires
+    detail::string::as_c<Name>
+{ return SDL_ResetHint(detail::string::get_c(std::forward<Name>(name))); }
 
 inline
 void
@@ -69,13 +76,16 @@ template<
 [[nodiscard]]
 bool
 set_hint(
-    Name  const &name,
-    Value const &value)
+    Name  &&name,
+    Value &&value)
 noexcept
+requires
+    detail::string::as_c<Name >
+ && detail::string::as_c<Value>
 {
   return SDL_SetHint(
-      detail::c_str(name ),
-      detail::c_str(value));
+      detail::string::get_c(std::forward<Name >(name )),
+      detail::string::get_c(std::forward<Value>(value)));
 }
 
 
@@ -93,13 +103,16 @@ template<
 [[nodiscard]]
 bool
 set_hint_with_priority(
-    Name   const &name,
-    Value  const &value,
+    Name        &&name,
+    Value       &&value,
     hint_priority prio)
+requires
+    detail::string::as_c<Name >
+ && detail::string::as_c<Value>
 {
   return SDL_SetHintWithPriority(
-      detail::c_str(name ),
-      detail::c_str(value),
+      detail::string::get_c(std::forward<Name >(name )),
+      detail::string::get_c(std::forward<Value>(value)),
       static_cast<SDL_HintPriority>(prio));
 }
 
@@ -114,7 +127,7 @@ requires std::invocable<
 class hint_observer
 {
 private:
-  char              const *m_name;
+  sdl::string              m_name;
   [[no_unique_address]] Fn m_fn;
 
 private:
@@ -143,42 +156,22 @@ public:
       typename Name,
       typename F>
   hint_observer(
-      Name const &name,
-      F         &&fn)
+      Name &&name,
+      F    &&fn)
   requires
-      std::constructible_from<
+      detail::string::as_c<Name>
+   && std::constructible_from<
           Fn,
           F &&>
-   && std::same_as<
-          decltype(detail::c_str(name)),
-          char const *>
-    : m_name{detail::c_str(name)}
-    , m_fn  {std::forward<F>(fn)}
+    : m_name{std::forward<Name>(name)}
+    , m_fn  {std::forward<F   >(fn)}
   {
     if (!SDL_AddHintCallback(
-        this->m_name,
+        this->m_name.c_str(),
         &s_callback,
         static_cast<void *>(this)))
       throw sdl::error{};
   }
-
-  template<
-      typename F,
-      typename Traits,
-      typename Alloc>
-  hint_observer(
-      std::basic_string<char, Traits, Alloc> &&,
-      F &&)
-  = delete;
-
-  template<
-      typename F,
-      typename Traits,
-      typename Alloc>
-  hint_observer(
-      std::basic_string<char, Traits, Alloc> const &&,
-      F &&)
-  = delete;
 
   hint_observer(hint_observer const &) = delete;
   hint_observer(hint_observer &&)      = delete;
@@ -190,7 +183,7 @@ public:
   noexcept
   {
     SDL_RemoveHintCallback(
-        this->m_name,
+        this->m_name.c_str(),
         &s_callback,
         static_cast<void *>(this));
   }
@@ -200,7 +193,7 @@ template<
     typename Name,
     typename Fn>
 hint_observer(
-    Name const &,
+    Name &&,
     Fn   &&)
 -> hint_observer<std::decay_t<Fn>>;
 
@@ -265,17 +258,13 @@ observe_hint_permanently(
     Name &&name,
     Fn   &&fn)
 requires
-    std::same_as<
-        decltype(detail::c_str(name)),
-        char const *>
+    detail::string::as_c<Name>
  && std::constructible_from<
         std::decay_t<Fn>,
         Fn &&>
  && std::invocable<
         std::decay_t<Fn> &,
-        char const *,
-        char const *,
-        char const *>
+        char const *, char const *, char const *>
 {
   using decayed_fn = std::decay_t<Fn>;
   using iterator   = decltype(detail::hint::callbacks<decayed_fn>)::iterator;
@@ -291,7 +280,7 @@ requires
   }
 
   if (!SDL_AddHintCallback(
-      detail::c_str(name),
+      detail::string::get_c(std::forward<Name>(name)),
       &detail::hint::callback<decayed_fn>,
       std::addressof(*it)))
   {

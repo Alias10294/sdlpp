@@ -73,18 +73,18 @@ template<
     typename Identifier>
 void
 set_app_metadata(
-    Name       const &name,
-    Version    const &version,
-    Identifier const &identifier)
+    Name       &&name,
+    Version    &&version,
+    Identifier &&identifier)
 requires
-    std::same_as<decltype(detail::c_str(name      )), char const *>
- && std::same_as<decltype(detail::c_str(version   )), char const *>
- && std::same_as<decltype(detail::c_str(identifier)), char const *>
+    detail::string::as_c<Name>
+ && detail::string::as_c<Version>
+ && detail::string::as_c<Identifier>
 {
   if (!SDL_SetAppMetadata(
-      detail::c_str(name      ),
-      detail::c_str(version   ),
-      detail::c_str(identifier)))
+      detail::string::get_c(std::forward<Name      >(name)),
+      detail::string::get_c(std::forward<Version   >(version),
+      detail::string::get_c(std::forward<Identifier>(identifier)))))
     throw sdl::error{};
 }
 
@@ -93,15 +93,15 @@ template<
     typename Value>
 void
 set_app_metadata_property(
-    Name  const &name,
-    Value const &value)
+    Name  &&name,
+    Value &&value)
 requires
-    std::same_as<decltype(detail::c_str(name )), char const *>
- && std::same_as<decltype(detail::c_str(value)), char const *>
+    detail::string::as_c<Name>
+ && detail::string::as_c<Value>
 {
   if (!SDL_SetAppMetadataProperty(
-      detail::c_str(name ),
-      detail::c_str(value)))
+      detail::string::get_c(std::forward<Name >(name)),
+      detail::string::get_c(std::forward<Value>(value))))
     throw sdl::error{};
 }
 
@@ -110,10 +110,11 @@ template<
 [[nodiscard]]
 std::optional<sdl::string>
 get_app_metadata_property(
-    Name const &name)
-requires std::same_as<decltype(detail::c_str(name)), char const *>
+    Name &&name)
+requires
+    detail::string::as_c<Name>
 {
-  auto value{SDL_GetAppMetadataProperty(detail::c_str(name))};
+  auto value{SDL_GetAppMetadataProperty(detail::string::get_c(std::forward<Name>(name)))};
   if (!value)
     return std::nullopt;
 
@@ -253,12 +254,12 @@ template<
     typename ...Args>
 void
 run_on_main_thread(
-    Guard    &guard,
+    Guard    &,
     Fn      &&fn,
     Args &&...args)
 requires
     init_guard_for<
-        std::remove_cvref_t<Guard>,
+        std::remove_reference_t<Guard>,
         sdl::init_events>
  && std::invocable<
         std::decay_t<Fn  >,
@@ -378,12 +379,12 @@ template<
     typename ...Args>
 void
 async_run_on_main_thread(
-    Guard    &guard,
+    Guard    &,
     Fn      &&fn,
     Args &&...args)
 requires
     init_guard_for<
-        std::remove_cvref_t<Guard>,
+        std::remove_reference_t<Guard>,
         sdl::init_events>
  && std::invocable<
         std::decay_t<Fn  >,

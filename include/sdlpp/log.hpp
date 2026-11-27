@@ -91,17 +91,17 @@ noexcept
 
 
 template<
-    typename Str>
+    typename Prefix>
 void
 set_log_priority_prefix(
     log_priority priority,
-    Str          prefix)
+    Prefix     &&prefix)
 requires
-    requires { detail::c_str(prefix); }
+    detail::string::as_c<Prefix>
 {
   if (!SDL_SetLogPriorityPrefix(
       static_cast<SDL_LogPriority>(priority),
-      detail::c_str(prefix)))
+      detail::string::get_c(std::forward<Prefix>(prefix))))
     throw sdl::error{};
 }
 
