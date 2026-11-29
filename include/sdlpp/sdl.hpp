@@ -5,5 +5,6 @@
 #include "error.hpp"
 #include "init.hpp"
 #include "memory.hpp"
+#include "version.hpp"
 
 #endif // SDLPP_SDL_HPP

@@ -10,6 +10,9 @@ sdl::main(
     int    ,
     char **)
 {
+  sdl::version const current_version{sdl::get_version()};
+  std::cout << (current_version >= sdl::compiled_version) << std::endl;
+
   auto        ev {sdl::init<sdl::init_events>()};
   std::atomic cnt{0};
   std::thread t1 {
