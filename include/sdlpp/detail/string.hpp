@@ -7,7 +7,7 @@
 
 namespace sdl::detail::string
 {
-[[nodiscard]]
+[[nodiscard]] inline
 char const *
 get_c(
     char const *str)

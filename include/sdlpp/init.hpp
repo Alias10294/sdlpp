@@ -83,8 +83,8 @@ requires
 {
   if (!SDL_SetAppMetadata(
       detail::string::get_c(std::forward<Name      >(name)),
-      detail::string::get_c(std::forward<Version   >(version),
-      detail::string::get_c(std::forward<Identifier>(identifier)))))
+      detail::string::get_c(std::forward<Version   >(version)),
+      detail::string::get_c(std::forward<Identifier>(identifier))))
     throw sdl::error{};
 }
 

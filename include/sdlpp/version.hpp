@@ -33,9 +33,9 @@ public:
   constexpr auto operator<=>(version const &) const noexcept = default;
 
 
-  [[nodiscard]] constexpr int major() const noexcept { return SDL_VERSIONNUM_MAJOR(this->m_major); }
-  [[nodiscard]] constexpr int minor() const noexcept { return SDL_VERSIONNUM_MINOR(this->m_minor); }
-  [[nodiscard]] constexpr int micro() const noexcept { return SDL_VERSIONNUM_MICRO(this->m_micro); }
+  [[nodiscard]] constexpr int major() const noexcept { return this->m_major; }
+  [[nodiscard]] constexpr int minor() const noexcept { return this->m_minor; }
+  [[nodiscard]] constexpr int micro() const noexcept { return this->m_micro; }
 };
 
 

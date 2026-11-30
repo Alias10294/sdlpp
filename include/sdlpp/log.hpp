@@ -243,7 +243,7 @@ template<
     typename Fn>
 concept log_output_callable
 = std::invocable<
-    Fn,
+    Fn &,
     log_category, log_priority, std::string_view>;
 
 
