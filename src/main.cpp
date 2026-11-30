@@ -4,6 +4,7 @@
 #include <sdlpp/main/main.hpp>
 
 #include "sdlpp/hints.hpp"
+#include "sdlpp/time.hpp"
 
 int
 sdl::main(
@@ -39,6 +40,12 @@ sdl::main(
 
   t1.join();
   t2.join();
+
+  auto const start {sdl::clock::now()};
+  sdl::this_thread::sleep_for(std::chrono::seconds{2});
+  auto const finish{sdl::clock::now()};
+
+  std::cout << std::chrono::duration_cast<std::chrono::seconds>(finish - start).count() << std::endl;
 
   return 0;
 }

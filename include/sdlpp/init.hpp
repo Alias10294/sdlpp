@@ -38,11 +38,11 @@ init_flags
 init_all
 {init_audio | init_camera | init_events | init_gamepad | init_haptic | init_joystick | init_sensor | init_video};
 
-namespace detail
+namespace detail::init
 {
 [[nodiscard]] constexpr
 init_flags
-init_dependency_flags(
+dependency_flags(
     init_flags flags)
 noexcept
 {
@@ -55,7 +55,7 @@ noexcept
   return flags;
 }
 
-} // namespace detail
+} // namespace detail::init
 
 
 inline constexpr auto app_metadata_property_name      {SDL_PROP_APP_METADATA_NAME_STRING      };
@@ -177,7 +177,7 @@ template<
 struct is_init_guard_for<
     init_guard<Provided>,
     Required>
-  : std::bool_constant<(detail::init_dependency_flags(Provided) & Required) == Required>
+  : std::bool_constant<(detail::init::dependency_flags(Provided) & Required) == Required>
 { };
 
 
@@ -470,7 +470,7 @@ private:
   quit_subsystem()
   noexcept
   {
-    if constexpr (detail::init_dependency_flags(flags) & init_events)
+    if constexpr (detail::init::dependency_flags(flags) & init_events)
     { // abandon main-thread scheduled tasks when event subsystem is quit
       decltype(detail::init::async::pending) abandoned{};
 

@@ -213,7 +213,7 @@ observe_hint(
 }
 
 
-namespace detail::hint
+namespace detail::hints
 {
 template<
     typename Fn>
@@ -267,10 +267,10 @@ requires
         char const *, char const *, char const *>
 {
   using decayed_fn = std::decay_t<Fn>;
-  using iterator   = decltype(detail::hint::callbacks<decayed_fn>)::iterator;
+  using iterator   = decltype(detail::hints::callbacks<decayed_fn>)::iterator;
 
-  auto    &callbacks{detail::hint::callbacks<decayed_fn>};
-  auto    &mutex    {detail::hint::mutex    <decayed_fn>};
+  auto    &callbacks{detail::hints::callbacks<decayed_fn>};
+  auto    &mutex    {detail::hints::mutex    <decayed_fn>};
   iterator it;
 
   { std::lock_guard lock{mutex};
@@ -281,7 +281,7 @@ requires
 
   if (!SDL_AddHintCallback(
       detail::string::get_c(std::forward<Name>(name)),
-      &detail::hint::callback<decayed_fn>,
+      &detail::hints::callback<decayed_fn>,
       std::addressof(*it)))
   {
     sdl::error err{};

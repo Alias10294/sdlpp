@@ -66,8 +66,7 @@ noexcept
 
 
 template<>
-struct std::hash<
-    sdl::version>
+struct std::hash<sdl::version>
 {
   [[nodiscard]]
   std::size_t
@@ -82,27 +81,26 @@ struct std::hash<
   }
 };
 
-template<
-    typename Char>
-struct std::formatter<
-    sdl::version,
-    Char>
+template<>
+struct std::formatter<sdl::version>
+  : std::formatter<std::string_view>
 {
-  constexpr
-  auto
-  parse(
-      std::basic_format_parse_context<Char> &ctx) const
-  { return ctx.begin(); }
-
   auto
   format(
-      sdl::version                    const &version,
-      std::basic_format_parse_context<Char> &ctx) const
+      sdl::version  const &version,
+      std::format_context &ctx) const
   {
-    return std::format_to(
-        ctx.out(),
+    char       buffer[32];
+    auto const out       {std::format_to(
+        buffer,
         "{}.{}.{}",
-        version.major(), version.minor(), version.micro());
+        version.major(),
+        version.minor(),
+        version.micro())};
+
+    return std::formatter<std::string_view>::format(
+        std::string_view{buffer, out},
+        ctx);
   }
 };
 

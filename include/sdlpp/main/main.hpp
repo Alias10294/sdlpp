@@ -8,6 +8,7 @@
 #endif
 
 #include <SDL3/SDL_main.h>
+#include <SDL3/SDL_timer.h>
 
 #ifdef main
 #undef main
@@ -23,13 +24,16 @@ main(
 } // namespace sdl
 
 
-namespace sdl::detail
+namespace sdl::detail::main
 {
 inline
 void
 before_main()
 noexcept
-{ set_main_thread_to_this_thread(); }
+{
+  static_cast<void>(SDL_GetTicks()); // ensure timer is started for all the program's effective duration
+  set_main_thread_to_this_thread();  // ensure main thread is stable, the thread where sdl::main is called
+}
 
 inline
 void
@@ -64,7 +68,7 @@ int SDLCALL
 SDL_main(
     int    argc,
     char **argv)
-{ return sdl::detail::main(argc, argv); }
+{ return sdl::detail::main::main(argc, argv); }
 
 #else
 
@@ -72,7 +76,7 @@ int
 main(
     int    argc,
     char **argv)
-{ return sdl::detail::main(argc, argv); }
+{ return sdl::detail::main::main(argc, argv); }
 
 #endif
 
