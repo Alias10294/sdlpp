@@ -25,5 +25,9 @@ sdl::main(
   finish = sdl::clock::now();
   sdl::log("precisely:     {}", finish - start);
 
+  constexpr sdl::rect r1{1, 1, 2, 1};
+  constexpr sdl::rect r2{0, 0, 5, 2};
+  sdl::log("{}", sdl::rect::approximately_equal(sdl::rect::bounding(r1, r2), r2));
+
   return 0;
 }

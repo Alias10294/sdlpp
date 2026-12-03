@@ -7,6 +7,7 @@
 #include "init.hpp"
 #include "log.hpp"
 #include "memory.hpp"
+#include "rect.hpp"
 #include "timer.hpp"
 #include "version.hpp"
 
