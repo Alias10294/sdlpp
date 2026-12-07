@@ -2,7 +2,9 @@
 #define SDLPP_PIXELS_HPP
 
 #include <SDL3/SDL_pixels.h>
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -36,8 +38,15 @@ public:
   using value_type
   = decltype(base_type::r);
 
-  static constexpr value_type min{0};
-  static constexpr value_type max{std::same_as<base_type, SDL_Color> ? value_type{255} : value_type{1}};
+  static constexpr value_type min{
+      std::same_as<base_type, SDL_Color>
+    ? static_cast<value_type>(SDL_ALPHA_TRANSPARENT)
+    : static_cast<value_type>(SDL_ALPHA_TRANSPARENT_FLOAT)};
+
+  static constexpr value_type max{
+      std::same_as<base_type, SDL_Color>
+    ? static_cast<value_type>(SDL_ALPHA_OPAQUE)
+    : static_cast<value_type>(SDL_ALPHA_OPAQUE_FLOAT)};
 
 public:
   constexpr
@@ -791,6 +800,73 @@ public:
 private:
   SDL_Palette *m_ptr;
 
+private:
+  [[nodiscard]] static constexpr
+  int
+  s_verify_for_size(
+      std::ptrdiff_t dist)
+  {
+    if (dist <= 0 || !std::in_range<int>(dist))
+      throw std::length_error{"violating color_palette size limits"};
+
+    return static_cast<int>(dist);
+  }
+
+
+  template<
+      typename ClrIt>
+  static
+  std::ranges::in_out_result<
+      ClrIt,
+      iterator>
+  s_copy(
+      SDL_Palette *ptr,
+      ClrIt        first,
+      ClrIt        last,
+      iterator     out)
+  requires
+      std::forward_iterator<ClrIt>
+   && std::sized_sentinel_for<ClrIt, ClrIt>
+   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
+  {
+    auto       dist{std::ranges::distance(first, last)};
+    auto const lim {ptr ? ptr->ncolors - out.m_idx : 0};
+
+    if (dist > lim)
+    {
+      dist = lim;
+      last = std::ranges::next(first, dist);
+    }
+    if (dist == 0)
+      return {first, out};
+
+    auto const n{static_cast<int>(dist)};
+
+    if constexpr (
+        std::contiguous_iterator<ClrIt>
+     && std::same_as<std::iter_value_t<ClrIt>, SDL_Color>)
+    {
+      SDL_SetPaletteColors(
+          ptr,
+          std::to_address(first),
+          out.m_idx,
+          n);
+    }
+    else
+    {
+      SDL_SetPaletteColors(
+          ptr,
+          sdl::vector<SDL_Color>{
+              std::from_range,
+              std::ranges::subrange{first, last}}
+             .data(),
+          out.m_idx,
+          n);
+    }
+
+    return {last, out + n};
+  }
+
 public:
   constexpr
   color_palette(
@@ -828,6 +904,32 @@ public:
 
     SDL_SetPaletteColors(this->m_ptr, arr.data(), 0, static_cast<int>(sz));
   }
+
+  template<
+      typename ClrIt>
+  color_palette(
+      ClrIt first,
+      ClrIt last)
+  requires
+      std::forward_iterator  <ClrIt>
+   && std::sized_sentinel_for<ClrIt, ClrIt>
+   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
+    : color_palette{s_verify_for_size(std::ranges::distance(first, last))}
+  { this->copy(first, last); }
+
+  template<
+      typename ClrRg>
+  color_palette(
+      std::from_range_t,
+      ClrRg &&rg)
+  requires
+      std::ranges::forward_range<ClrRg>
+   && std::ranges::common_range <ClrRg>
+   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
+    : color_palette{std::ranges::begin(rg), std::ranges::end(rg)}
+  { }
+
 
   ~color_palette()
   noexcept
@@ -925,7 +1027,59 @@ public:
   }
 
 
-  // TODO: fill (or copy ?)
+  template<
+      typename ClrIt>
+  iterator
+  copy(
+      ClrIt    first,
+      ClrIt    last,
+      iterator out)
+  requires
+      std::forward_iterator  <ClrIt>
+   && std::sized_sentinel_for<ClrIt, ClrIt>
+   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
+  { return this->s_copy(this->m_ptr, first, last, out).out; }
+
+  template<
+      typename ClrIt>
+  iterator
+  copy(
+      ClrIt first,
+      ClrIt last)
+  requires
+      std::forward_iterator  <ClrIt>
+   && std::sized_sentinel_for<ClrIt, ClrIt>
+   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
+  { return this->copy(first, last, std::ranges::begin(*this)); }
+
+  template<
+      typename ClrRg>
+  std::ranges::in_out_result<
+      std::ranges::borrowed_iterator_t<ClrRg>,
+      iterator>
+  copy(
+      ClrRg  &&rg,
+      iterator out)
+  requires
+      std::ranges::forward_range<ClrRg>
+   && std::ranges::common_range <ClrRg>
+   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
+  { return this->s_copy(this->m_ptr, std::ranges::begin(rg), std::ranges::end(rg), out); }
+
+  template<
+      typename ClrRg>
+  std::ranges::in_out_result<
+      std::ranges::borrowed_iterator_t<ClrRg>,
+      iterator>
+  copy(
+      ClrRg &&rg)
+  requires
+      std::ranges::forward_range<ClrRg>
+   && std::ranges::common_range <ClrRg>
+   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
+  { return this->copy(std::forward<ClrRg>(rg), std::ranges::begin(*this)); }
 };
 
 
@@ -938,6 +1092,8 @@ class color_palette_view
 {
   friend class color_palette_view<color_palette>;
   friend class color_palette_view<color_palette const>;
+
+  friend class pixel_format;
 
   using palette_type
   = Palette;
@@ -972,11 +1128,10 @@ private:
   { }
 
 public:
-  constexpr color_palette_view(color_palette_view const &)  = default;
-  constexpr color_palette_view(color_palette_view &&)       = default;
-  constexpr color_palette_view(color_palette_view const &&) = delete;
+  constexpr color_palette_view(color_palette_view const &) = default;
+  constexpr color_palette_view(color_palette_view &&)      = default;
 
-  constexpr explicit
+  constexpr
   color_palette_view(
       color_palette_view<color_palette> const &other)
   noexcept
@@ -985,15 +1140,19 @@ public:
     : color_palette_view{other.m_ptr}
   { }
 
-  constexpr explicit
+  constexpr
   color_palette_view(
       palette_type &palette)
-  noexcept
     : color_palette_view{palette.m_ptr}
   {
     if (!this->m_ptr)
       throw std::invalid_argument{"palette"};
   }
+
+  constexpr
+  color_palette_view(
+      color_palette const &&)
+  = delete;
 
 
   constexpr color_palette_view &operator=(color_palette_view const &) = default;
@@ -1066,8 +1225,69 @@ public:
   }
 
 
-  // TODO: fill (or copy ?)
+  template<
+      typename ClrIt>
+  iterator
+  copy(
+      ClrIt    first,
+      ClrIt    last,
+      iterator out) const
+  requires
+      (!s_is_const)
+   && std::forward_iterator  <ClrIt>
+   && std::sized_sentinel_for<ClrIt, ClrIt>
+   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
+  { return color_palette::s_copy(this->m_ptr, first, last, out).out; }
+
+  template<
+      typename ClrIt>
+  iterator
+  copy(
+      ClrIt first,
+      ClrIt last) const
+  requires
+      (!s_is_const)
+   && std::forward_iterator  <ClrIt>
+   && std::sized_sentinel_for<ClrIt, ClrIt>
+   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
+  { return this->copy(first, last, std::ranges::begin(*this)); }
+
+  template<
+      typename ClrRg>
+  std::ranges::in_out_result<
+      std::ranges::borrowed_iterator_t<ClrRg>,
+      iterator>
+  copy(
+      ClrRg  &&rg,
+      iterator out) const
+  requires
+      (!s_is_const)
+   && std::ranges::forward_range<ClrRg>
+   && std::ranges::common_range <ClrRg>
+   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
+  { return color_palette::s_copy(this->m_ptr, std::ranges::begin(rg), std::ranges::end(rg), out); }
+
+  template<
+      typename ClrRg>
+  std::ranges::in_out_result<
+      std::ranges::borrowed_iterator_t<ClrRg>,
+      iterator>
+  copy(
+      ClrRg &&rg) const
+  requires
+      (!s_is_const)
+   && std::ranges::forward_range<ClrRg>
+   && std::ranges::common_range <ClrRg>
+   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
+  { return this->copy(std::forward<ClrRg>(rg), std::ranges::begin(*this)); }
 };
+
+
+enum class pixel
+  : std::uint32_t
+{ };
 
 
 class pixel_format
@@ -1093,6 +1313,7 @@ public:
   enum class value
     : std::underlying_type_t<SDL_PixelFormat>
   {
+    unknown      = SDL_PIXELFORMAT_UNKNOWN,
     index1lsb    = SDL_PIXELFORMAT_INDEX1LSB,
     index1msb    = SDL_PIXELFORMAT_INDEX1MSB,
     index2lsb    = SDL_PIXELFORMAT_INDEX2LSB,
@@ -1211,14 +1432,14 @@ public:
     bgra = SDL_PACKEDORDER_BGRA
   };
 
-  class details
+  class layout
   {
     friend pixel_format;
 
   private:
-    class component_details
+    class component_layout
     {
-      friend details;
+      friend layout;
 
     private:
       std::uint32_t m_mask;
@@ -1227,7 +1448,7 @@ public:
 
     private:
       constexpr
-      component_details(
+      component_layout(
           std::uint32_t mask,
           std::uint8_t  bits,
           std::uint8_t  shift)
@@ -1248,7 +1469,7 @@ public:
 
   private:
     constexpr
-    details(
+    layout(
         SDL_PixelFormatDetails const *ptr)
     noexcept
       : m_ptr{ptr}
@@ -1256,31 +1477,133 @@ public:
 
   public:
     [[nodiscard]] constexpr
+    pixel_format
+    format() const
+    noexcept
+    { return pixel_format{value{this->m_ptr->format}}; }
+
+    [[nodiscard]] constexpr
+    std::uint8_t
+    bits_per_pixel() const
+    noexcept
+    { return this->m_ptr->bits_per_pixel; }
+
+    [[nodiscard]] constexpr
+    std::uint8_t
+    bytes_per_pixel() const
+    noexcept
+    { return this->m_ptr->bytes_per_pixel; }
+
+
+    [[nodiscard]] constexpr
+    auto
+    r() const
+    noexcept
+    { return component_layout{this->m_ptr->Rmask, this->m_ptr->Rbits, this->m_ptr->Rshift}; }
+
+    [[nodiscard]] constexpr
     auto
     red() const
     noexcept
-    { return component_details{this->m_ptr->Rmask, this->m_ptr->Rbits, this->m_ptr->Rshift}; }
+    { return this->r(); }
+
+    [[nodiscard]] constexpr
+    auto
+    g() const
+    noexcept
+    { return component_layout{this->m_ptr->Gmask, this->m_ptr->Gbits, this->m_ptr->Gshift}; }
 
     [[nodiscard]] constexpr
     auto
     green() const
     noexcept
-    { return component_details{this->m_ptr->Gmask, this->m_ptr->Gbits, this->m_ptr->Gshift}; }
+    { return this->g(); }
+
+    [[nodiscard]] constexpr
+    auto
+    b() const
+    noexcept
+    { return component_layout{this->m_ptr->Bmask, this->m_ptr->Bbits, this->m_ptr->Bshift}; }
 
     [[nodiscard]] constexpr
     auto
     blue() const
     noexcept
-    { return component_details{this->m_ptr->Bmask, this->m_ptr->Bbits, this->m_ptr->Bshift}; }
+    { return this->b(); }
+
+    [[nodiscard]] constexpr
+    auto
+    a() const
+    noexcept
+    { return component_layout{this->m_ptr->Amask, this->m_ptr->Abits, this->m_ptr->Ashift}; }
 
     [[nodiscard]] constexpr
     auto
     alpha() const
     noexcept
-    { return component_details{this->m_ptr->Amask, this->m_ptr->Abits, this->m_ptr->Ashift}; }
+    { return this->a(); }
+  };
+
+  class mapping
+  {
+    friend pixel_format;
+
+  private:
+    SDL_PixelFormatDetails const *m_details;
+    SDL_Palette            const *m_palette;
+
+  private:
+    constexpr
+    mapping(
+        SDL_PixelFormatDetails const *details,
+        SDL_Palette            const *palette)
+    noexcept
+      : m_details{details}
+      , m_palette{palette}
+    { }
+
+  public:
+    [[nodiscard]] constexpr
+    pixel_format
+    format() const
+    noexcept
+    { return pixel_format{value{this->m_details->format}}; }
+
+
+    [[nodiscard]]
+    pixel
+    color_to_pixel(
+        color clr) const
+    noexcept
+    {
+      return pixel{SDL_MapRGBA(
+          this->m_details,
+          this->m_palette,
+          clr.r(), clr.g(), clr.b(), clr.a())};
+    }
+
+    [[nodiscard]]
+    color
+    pixel_to_color(
+        pixel px) const
+    noexcept
+    {
+      color res;
+
+      SDL_GetRGBA(
+          std::to_underlying(px),
+          this->m_details,
+          this->m_palette,
+          &res.SDL_Color::r,
+          &res.SDL_Color::g,
+          &res.SDL_Color::b,
+          &res.SDL_Color::a);
+      return res;
+    }
   };
 
 
+  static pixel_format const unknown;
   static pixel_format const index1lsb;
   static pixel_format const index1msb;
   static pixel_format const index2lsb;
@@ -1355,22 +1678,212 @@ public:
   static pixel_format const xbgr32;
 
 private:
-  value m_val;
+  SDL_PixelFormat m_val;
 
 private:
-  [[nodiscard]] constexpr
+  [[nodiscard]] static constexpr
   SDL_PixelFormat
-  m_base() const
+  s_define_val(
+      type          t,
+      std::uint32_t order,
+      std::uint8_t  layout,
+      std::uint8_t  bits_pp,
+      std::uint8_t  bytes_pp)
   noexcept
-  { return static_cast<SDL_PixelFormat>(this->m_val); }
+  {
+    return static_cast<SDL_PixelFormat>(SDL_DEFINE_PIXELFORMAT(
+        std::to_underlying(t),
+        order,
+        layout,
+        bits_pp,
+        bytes_pp));
+  }
+
+
+  [[nodiscard]]
+  SDL_PixelFormatDetails const *
+  m_details() const
+  {
+    auto const *details{SDL_GetPixelFormatDetails(this->m_val)};
+    if (!details)
+      throw sdl::error{};
+
+    return details;
+  }
+
+
+  [[nodiscard]]
+  std::optional<std::array<std::uint32_t, 4>>
+  m_get_masks() const
+  noexcept
+  {
+    if (!this->is_packed() && this->get_type() != type::arrayu8)
+      return std::nullopt;
+
+    int                          bpp;
+    std::array<std::uint32_t, 4> masks{};
+
+    if (!SDL_GetMasksForPixelFormat(
+        this->m_val,
+        &bpp,
+        &masks[0], &masks[1], &masks[2], &masks[3]))
+      return std::nullopt;
+
+    auto const [r, g, b, a]{masks};
+
+    if (!r || !g || !b)
+      return std::nullopt;
+    if (this->has_alpha() != (a != 0))
+      return std::nullopt;
+
+    auto const bytes{this->bytes_per_pixel().value_or(0)};
+    auto const bits {this->bits_per_pixel ().value_or(0)};
+
+    if (bytes == 0 || bytes > 4)
+      return std::nullopt;
+    if (bits  == 0 || bits  > bytes * 8)
+      return std::nullopt;
+
+    if (bpp <= 0 || bpp > bytes * 8)
+      return std::nullopt;
+    if ((bpp + 7) / 8 != bytes)
+      return std::nullopt;
+
+    auto const mask{r | g | b | a};
+
+    if (std::bit_width(mask) > bytes * 8)
+      return std::nullopt;
+    if (std::popcount (mask) > bits)
+      return std::nullopt;
+
+    return masks;
+  }
 
 public:
   constexpr
   pixel_format(
-      value val)
+      value val = value::unknown)
   noexcept
-    : m_val{val}
+    : m_val{static_cast<SDL_PixelFormat>(val)}
   { }
+
+  constexpr explicit
+  pixel_format(
+      type                        t,
+      std::optional<bitmap_order> order = std::nullopt)
+    : pixel_format{}
+  {
+    std::uint8_t bits_pp;
+
+    switch (t)
+    {
+    case type::index1: bits_pp = 1; break;
+    case type::index2: bits_pp = 2; break;
+    case type::index4: bits_pp = 4; break;
+    case type::index8: bits_pp = 8; break;
+    default:           throw std::invalid_argument{"invalid indexed pixel type"};
+    }
+
+    if ((bits_pp == 8)
+     && order
+     && *order != bitmap_order::lsb
+     && *order != bitmap_order::msb)
+      throw std::invalid_argument{"invalid bitmap order"};
+
+    this->m_val = s_define_val(
+        t,
+        std::to_underlying(order.value_or(bitmap_order{0})),
+        0,
+        bits_pp,
+        bits_pp == 8 ? 1 : 0);
+  }
+
+  constexpr explicit
+  pixel_format(
+      type        t,
+      array_order order)
+    : pixel_format{}
+  {
+    std::uint8_t cmp_bytes;
+    switch (t)
+    {
+    case type::arrayu8:  cmp_bytes = 1; break;
+    case type::arrayu16: [[fallthrough]]
+    case type::arrayf16: cmp_bytes = 2; break;
+    case type::arrayu32: [[fallthrough]]
+    case type::arrayf32: cmp_bytes = 4; break;
+    default:             throw std::invalid_argument{"invalid array pixel type"};
+    }
+
+    std::uint8_t cmp;
+    switch (order)
+    {
+    case array_order::rgb:  [[fallthrough]]
+    case array_order::bgr:  cmp = 3; break;
+    case array_order::rgba: [[fallthrough]]
+    case array_order::argb: [[fallthrough]]
+    case array_order::bgra: [[fallthrough]]
+    case array_order::abgr: cmp = 4; break;
+    default:                throw std::invalid_argument{"invalid array order"};
+    }
+
+    auto const bytes{static_cast<std::uint8_t>(cmp * cmp_bytes)};
+    this->m_val = s_define_val(
+        t,
+        std::to_underlying(order),
+        0,
+        bytes * 8,
+        bytes);
+  }
+
+  constexpr
+  pixel_format(
+      type          t,
+      packed_order  order,
+      packed_layout layout,
+      std::uint8_t  bits_pp,
+      std::uint8_t  bytes_pp)
+    : pixel_format{}
+  {
+    std::uint8_t expected_bytes;
+
+    switch (t)
+    {
+    case type::packed8:  expected_bytes = 1; break;
+    case type::packed16: expected_bytes = 2; break;
+    case type::packed32: expected_bytes = 4; break;
+    default:             throw std::invalid_argument{"invalid packed pixel type"};
+    }
+
+    if (bytes_pp != expected_bytes)
+      throw std::invalid_argument{"invalid pixel size"};
+
+    if (bits_pp == 0 || bytes_pp * 8 < bits_pp)
+      throw std::invalid_argument{"invalid pixel depth"};
+
+    if (order < packed_order::xrgb || packed_order::bgra < order)
+      throw std::invalid_argument{"invalid packed order"};
+
+    if (layout < packed_layout::_332 || packed_layout::_1010102 < layout)
+      throw std::invalid_argument{"invalid packed layout"};
+
+    this->m_val = s_define_val(
+        t,
+        std::to_underlying(order),
+        std::to_underlying(layout),
+        bits_pp,
+        bytes_pp);
+  }
+
+  constexpr
+  pixel_format(
+      char a, char b, char c, char d)
+    : m_val{static_cast<SDL_PixelFormat>(SDL_DEFINE_PIXELFOURCC(a, b, c, d))}
+  {
+    if (!this->is_fourcc())
+      throw std::invalid_argument{"invalid fourcc pixel type"};
+  }
+
 
   [[nodiscard]] constexpr
   bool
@@ -1384,89 +1897,78 @@ public:
   std::string_view
   get_name() const
   noexcept
-  { return std::string_view{SDL_GetPixelFormatName(this->m_base())}; }
+  { return std::string_view{SDL_GetPixelFormatName(this->m_val)}; }
 
   [[nodiscard]] constexpr
   value
   get_value() const
   noexcept
-  { return this->m_val; }
-
-  [[nodiscard]]
-  details
-  get_details() const
-  {
-    auto const res{SDL_GetPixelFormatDetails(this->m_base())};
-    if (!res)
-      throw sdl::error{};
-
-    return res;
-  }
+  { return value{this->m_val}; }
 
 
   [[nodiscard]] constexpr
   bool
   is_10bit() const
   noexcept
-  { return SDL_ISPIXELFORMAT_10BIT(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_10BIT(this->m_val); }
 
   [[nodiscard]] constexpr
   bool
   has_alpha() const
   noexcept
-  { return SDL_ISPIXELFORMAT_ALPHA(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_ALPHA(this->m_val); }
 
   [[nodiscard]] constexpr
   bool
   is_array() const
   noexcept
-  { return SDL_ISPIXELFORMAT_ARRAY(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_ARRAY(this->m_val); }
 
   [[nodiscard]] constexpr
   bool
   is_float() const
   noexcept
-  { return SDL_ISPIXELFORMAT_FLOAT(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_FLOAT(this->m_val); }
 
   [[nodiscard]] constexpr
   bool
   is_fourcc() const
   noexcept
-  { return SDL_ISPIXELFORMAT_FOURCC(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_FOURCC(this->m_val); }
 
   [[nodiscard]] constexpr
   bool
   is_indexed() const
   noexcept
-  { return SDL_ISPIXELFORMAT_INDEXED(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_INDEXED(this->m_val); }
 
   [[nodiscard]] constexpr
   bool
   is_packed() const
   noexcept
-  { return SDL_ISPIXELFORMAT_PACKED(this->m_base()); }
+  { return SDL_ISPIXELFORMAT_PACKED(this->m_val); }
 
 
   [[nodiscard]] constexpr
-  std::optional<std::size_t>
-  get_bits_per_pixel() const
+  std::optional<std::uint8_t>
+  bits_per_pixel() const
   noexcept
   {
-    if (this->is_fourcc())
+    if (this->m_val == SDL_PIXELFORMAT_UNKNOWN || this->is_fourcc())
       return std::nullopt;
 
-    return SDL_BITSPERPIXEL(this->m_base());
+    return SDL_BITSPERPIXEL(this->m_val);
   }
 
   [[nodiscard]] constexpr
-  std::optional<std::size_t>
-  get_bytes_per_pixel() const
+  std::optional<std::uint8_t>
+  bytes_per_pixel() const
   noexcept
   {
     if (this->is_fourcc())
       return std::nullopt;
 
-    auto const res{SDL_BYTESPERPIXEL(this->m_base())};
+    auto const res{SDL_BYTESPERPIXEL(this->m_val)};
     if (!res)
       return std::nullopt;
 
@@ -1481,7 +1983,7 @@ public:
     if (this->is_fourcc())
       return std::nullopt;
 
-    auto const t{SDL_PIXELTYPE(this->m_base())};
+    auto const t{SDL_PIXELTYPE(this->m_val)};
     if (t == SDL_PIXELTYPE_UNKNOWN)
       return std::nullopt;
 
@@ -1496,7 +1998,7 @@ public:
     if (!this->is_array())
       return std::nullopt;
 
-    return static_cast<array_order>(SDL_PIXELORDER(this->m_base()));
+    return static_cast<array_order>(SDL_PIXELORDER(this->m_val));
   }
 
   [[nodiscard]] constexpr
@@ -1507,7 +2009,7 @@ public:
     if (!this->is_indexed())
       return std::nullopt;
 
-    auto const order{SDL_PIXELORDER(this->m_base())};
+    auto const order{SDL_PIXELORDER(this->m_val)};
     if (order == SDL_BITMAPORDER_NONE)
       return std::nullopt;
 
@@ -1522,7 +2024,7 @@ public:
     if (!this->is_packed())
       return std::nullopt;
 
-    return static_cast<packed_order>(SDL_PIXELORDER(this->m_base()));
+    return static_cast<packed_order>(SDL_PIXELORDER(this->m_val));
   }
 
   [[nodiscard]] constexpr
@@ -1533,14 +2035,102 @@ public:
     if (!this->is_packed())
       return std::nullopt;
 
-    return static_cast<packed_layout>(SDL_PIXELLAYOUT(this->m_base()));
+    return static_cast<packed_layout>(SDL_PIXELLAYOUT(this->m_val));
+  }
+
+
+  [[nodiscard]]
+  bool
+  has_layout() const
+  noexcept
+  { return this->m_get_masks().has_value(); }
+
+  [[nodiscard]]
+  std::optional<layout>
+  get_layout() const
+  {
+    if (!this->has_layout())
+      return std::nullopt;
+
+    return layout{this->m_details()};
+  }
+
+  [[nodiscard]]
+  bool
+  has_mapping() const
+  noexcept
+  {
+    auto const masks{this->m_get_masks()};
+    if (!masks)
+      return false;
+
+    auto const [r, g, b, a]{*masks};
+
+    auto const rb{std::popcount(r)};
+    auto const gb{std::popcount(g)};
+    auto const bb{std::popcount(b)};
+    auto const ab{std::popcount(a)};
+
+    if (this->is_10bit())
+      return rb == 10
+          && gb == 10
+          && bb == 10
+          && ab <= 8;
+
+    return rb <= 8
+        && gb <= 8
+        && bb <= 8
+        && ab <= 8;
+  }
+
+  [[nodiscard]]
+  bool
+  has_mapping(
+      color_palette_view<color_palette const> palette) const
+  noexcept
+  {
+    if (!this->is_indexed())
+      return this->has_mapping();
+
+    auto const bits{this->bits_per_pixel().value_or(0)};
+
+    if (bits != 1 && bits != 2 && bits != 4 && bits != 8)
+      return false;
+
+    return !palette.empty()
+        &&  palette.size () <= (1u << bits);
+  }
+
+  [[nodiscard]]
+  std::optional<mapping>
+  get_mapping() const
+  {
+    if (!this->has_mapping())
+      return std::nullopt;
+
+    return mapping{
+        this->m_details(),
+        nullptr};
+  }
+
+  [[nodiscard]]
+  std::optional<mapping>
+  get_mapping(
+      color_palette_view<color_palette const> palette) const
+  {
+    if (!this->has_mapping(palette))
+      return std::nullopt;
+
+    return mapping{
+        this->m_details(),
+        this->is_indexed() ? palette.m_ptr : nullptr};
   }
 
 public:
   [[nodiscard]] static
   std::optional<pixel_format>
   for_masks(
-      int           bpp,
+      std::uint8_t  bpp,
       std::uint32_t rmask,
       std::uint32_t gmask,
       std::uint32_t bmask,
@@ -1557,6 +2147,7 @@ public:
   }
 };
 
+inline constexpr pixel_format pixel_format::unknown     {value::unknown};
 inline constexpr pixel_format pixel_format::index1lsb   {value::index1lsb};
 inline constexpr pixel_format pixel_format::index1msb   {value::index1msb};
 inline constexpr pixel_format pixel_format::index2lsb   {value::index2lsb};
@@ -1630,6 +2221,259 @@ inline constexpr pixel_format pixel_format::xrgb32      {value::xrgb32};
 inline constexpr pixel_format pixel_format::bgrx32      {value::bgrx32};
 inline constexpr pixel_format pixel_format::xbgr32      {value::xbgr32};
 
+
+class color_space
+{
+public:
+  enum class type
+    : std::underlying_type_t<SDL_ColorType>
+  {
+    rgb   = SDL_COLOR_TYPE_RGB,
+    ycbcr = SDL_COLOR_TYPE_YCBCR,
+  };
+
+  enum class value
+    : std::underlying_type_t<SDL_Colorspace>
+  {
+    unknown        = SDL_COLORSPACE_UNKNOWN,
+    srgb           = SDL_COLORSPACE_SRGB,
+    srgb_linear    = SDL_COLORSPACE_SRGB_LINEAR,
+    hdr10          = SDL_COLORSPACE_HDR10,
+    jpeg           = SDL_COLORSPACE_JPEG,
+    bt601_limited  = SDL_COLORSPACE_BT601_LIMITED,
+    bt601_full     = SDL_COLORSPACE_BT601_FULL,
+    bt709_limited  = SDL_COLORSPACE_BT709_LIMITED,
+    bt709_full     = SDL_COLORSPACE_BT709_FULL,
+    bt2020_limited = SDL_COLORSPACE_BT2020_LIMITED,
+    bt2020_full    = SDL_COLORSPACE_BT2020_FULL,
+    rgb_default    = SDL_COLORSPACE_RGB_DEFAULT,
+    yuv_default    = SDL_COLORSPACE_YUV_DEFAULT
+  };
+
+  enum class range
+    : std::underlying_type_t<SDL_ColorRange>
+  {
+    limited = SDL_COLOR_RANGE_LIMITED,
+    full    = SDL_COLOR_RANGE_FULL,
+  };
+
+  enum class primaries
+    : std::underlying_type_t<SDL_ColorPrimaries>
+  {
+    bt709        = SDL_COLOR_PRIMARIES_BT709,
+    unspecified  = SDL_COLOR_PRIMARIES_UNSPECIFIED,
+    bt470m       = SDL_COLOR_PRIMARIES_BT470M,
+    bt470bg      = SDL_COLOR_PRIMARIES_BT470BG,
+    bt601        = SDL_COLOR_PRIMARIES_BT601,
+    smpte240     = SDL_COLOR_PRIMARIES_SMPTE240,
+    generic_film = SDL_COLOR_PRIMARIES_GENERIC_FILM,
+    bt2020       = SDL_COLOR_PRIMARIES_BT2020,
+    xyz          = SDL_COLOR_PRIMARIES_XYZ,
+    smpte431     = SDL_COLOR_PRIMARIES_SMPTE431,
+    smpte432     = SDL_COLOR_PRIMARIES_SMPTE432,
+    ebu3213      = SDL_COLOR_PRIMARIES_EBU3213,
+
+    custom       = SDL_COLOR_PRIMARIES_CUSTOM,
+  };
+
+  enum class chroma_location
+    : std::underlying_type_t<SDL_ChromaLocation>
+  {
+    left     = SDL_CHROMA_LOCATION_LEFT,
+    center   = SDL_CHROMA_LOCATION_CENTER,
+    top_left = SDL_CHROMA_LOCATION_TOPLEFT,
+  };
+
+  enum class matrix_coefficients
+    : std::underlying_type_t<SDL_MatrixCoefficients>
+  {
+    identity           = SDL_MATRIX_COEFFICIENTS_IDENTITY,
+    bt709              = SDL_MATRIX_COEFFICIENTS_BT709,
+    unspecified        = SDL_MATRIX_COEFFICIENTS_UNSPECIFIED,
+    fcc                = SDL_MATRIX_COEFFICIENTS_FCC,
+    bt470bg            = SDL_MATRIX_COEFFICIENTS_BT470BG,
+    bt601              = SDL_MATRIX_COEFFICIENTS_BT601,
+    smpte240           = SDL_MATRIX_COEFFICIENTS_SMPTE240,
+    ycgco              = SDL_MATRIX_COEFFICIENTS_YCGCO,
+    bt2020_ncl         = SDL_MATRIX_COEFFICIENTS_BT2020_NCL,
+    bt2020_cl          = SDL_MATRIX_COEFFICIENTS_BT2020_CL,
+    smpte2085          = SDL_MATRIX_COEFFICIENTS_SMPTE2085,
+    chroma_derived_ncl = SDL_MATRIX_COEFFICIENTS_CHROMA_DERIVED_NCL,
+    chroma_derived_cl  = SDL_MATRIX_COEFFICIENTS_CHROMA_DERIVED_CL,
+    ictcp              = SDL_MATRIX_COEFFICIENTS_ICTCP,
+
+    custom             = SDL_MATRIX_COEFFICIENTS_CUSTOM
+  };
+
+  enum class transfer_characteristics
+    : std::underlying_type_t<SDL_TransferCharacteristics>
+  {
+    bt709         = SDL_TRANSFER_CHARACTERISTICS_BT709,
+    unspecified   = SDL_TRANSFER_CHARACTERISTICS_UNSPECIFIED,
+    gamma22       = SDL_TRANSFER_CHARACTERISTICS_GAMMA22,
+    gamma28       = SDL_TRANSFER_CHARACTERISTICS_GAMMA28,
+    bt601         = SDL_TRANSFER_CHARACTERISTICS_BT601,
+    smpte240      = SDL_TRANSFER_CHARACTERISTICS_SMPTE240,
+    linear        = SDL_TRANSFER_CHARACTERISTICS_LINEAR,
+    log100        = SDL_TRANSFER_CHARACTERISTICS_LOG100,
+    log100_sqrt10 = SDL_TRANSFER_CHARACTERISTICS_LOG100_SQRT10,
+    iec61966      = SDL_TRANSFER_CHARACTERISTICS_IEC61966,
+    bt1361        = SDL_TRANSFER_CHARACTERISTICS_BT1361,
+    srgb          = SDL_TRANSFER_CHARACTERISTICS_SRGB,
+    bt2020_10bit  = SDL_TRANSFER_CHARACTERISTICS_BT2020_10BIT,
+    bt2020_12bit  = SDL_TRANSFER_CHARACTERISTICS_BT2020_12BIT,
+    pq            = SDL_TRANSFER_CHARACTERISTICS_PQ,
+    smpte428      = SDL_TRANSFER_CHARACTERISTICS_SMPTE428,
+    hlg           = SDL_TRANSFER_CHARACTERISTICS_HLG,
+
+    custom        = SDL_TRANSFER_CHARACTERISTICS_CUSTOM
+  };
+
+
+  static color_space const unknown;
+  static color_space const srgb;
+  static color_space const srgb_linear;
+  static color_space const hdr10;
+  static color_space const jpeg;
+  static color_space const bt601_limited;
+  static color_space const bt601_full;
+  static color_space const bt709_limited;
+  static color_space const bt709_full;
+  static color_space const bt2020_limited;
+  static color_space const bt2020_full;
+  static color_space const rgb_default;
+  static color_space const yuv_default;
+
+private:
+  SDL_Colorspace m_val;
+
+public:
+  constexpr
+  color_space(
+      value val = value::unknown)
+  noexcept
+    : m_val{static_cast<SDL_Colorspace>(val)}
+  { }
+
+  constexpr explicit
+  color_space(
+      matrix_coefficients                     matrix,
+      std::optional<type>                     t        = std::nullopt,
+      std::optional<range>                    rg       = std::nullopt,
+      std::optional<primaries>                prim     = std::nullopt,
+      std::optional<transfer_characteristics> transfer = std::nullopt,
+      std::optional<chroma_location>          chroma   = std::nullopt)
+  noexcept
+    : m_val{static_cast<SDL_Colorspace>(SDL_DEFINE_COLORSPACE(
+          std::to_underlying(t       .value_or(type                    {SDL_COLOR_TYPE_UNKNOWN              })),
+          std::to_underlying(rg      .value_or(range                   {SDL_COLOR_RANGE_UNKNOWN             })),
+          std::to_underlying(prim    .value_or(primaries               {SDL_COLOR_PRIMARIES_UNKNOWN         })),
+          std::to_underlying(transfer.value_or(transfer_characteristics{SDL_TRANSFER_CHARACTERISTICS_UNKNOWN})),
+          std::to_underlying(matrix),
+          std::to_underlying(chroma  .value_or(chroma_location         {SDL_CHROMA_LOCATION_NONE            }))))}
+  { }
+
+  [[nodiscard]] constexpr
+  bool
+  operator==(
+      color_space const &) const
+  noexcept
+  = default;
+
+
+  [[nodiscard]] constexpr
+  value
+  get_value() const
+  noexcept
+  { return value{this->m_val}; }
+
+
+  [[nodiscard]] constexpr
+  std::optional<type>
+  get_type() const
+  noexcept
+  {
+    auto const res{SDL_COLORSPACETYPE(this->m_val)};
+    if (res == SDL_COLOR_TYPE_UNKNOWN)
+      return std::nullopt;
+
+    return type{res};
+  }
+
+  [[nodiscard]] constexpr
+  std::optional<range>
+  get_range() const
+  noexcept
+  {
+    auto const res{SDL_COLORSPACERANGE(this->m_val)};
+    if (res == SDL_COLOR_RANGE_UNKNOWN)
+      return std::nullopt;
+
+    return range{res};
+  }
+
+  [[nodiscard]] constexpr
+  std::optional<primaries>
+  get_primaries() const
+  noexcept
+  {
+    auto const res{SDL_COLORSPACEPRIMARIES(this->m_val)};
+    if (res == SDL_COLOR_PRIMARIES_UNKNOWN)
+      return std::nullopt;
+
+    return primaries{res};
+  }
+
+  [[nodiscard]] constexpr
+  std::optional<transfer_characteristics>
+  get_transfer_characteristics() const
+  noexcept
+  {
+    auto const res{SDL_COLORSPACETRANSFER(this->m_val)};
+    if (res == SDL_TRANSFER_CHARACTERISTICS_UNKNOWN)
+      return std::nullopt;
+
+    return transfer_characteristics{res};
+  }
+
+  [[nodiscard]] constexpr
+  std::optional<matrix_coefficients>
+  get_matrix_coefficients() const
+  noexcept
+  {
+    if (this->m_val == SDL_COLORSPACE_UNKNOWN)
+      return std::nullopt;
+
+    return matrix_coefficients{SDL_COLORSPACEMATRIX(this->m_val)};
+  }
+
+  [[nodiscard]] constexpr
+  std::optional<chroma_location>
+  get_chroma_location() const
+  noexcept
+  {
+    auto const res{SDL_COLORSPACECHROMA(this->m_val)};
+    if (res == SDL_CHROMA_LOCATION_NONE)
+      return std::nullopt;
+
+    return chroma_location{res};
+  }
+};
+
+inline constexpr color_space color_space::unknown       {value::unknown};
+inline constexpr color_space color_space::srgb          {value::srgb};
+inline constexpr color_space color_space::srgb_linear   {value::srgb_linear};
+inline constexpr color_space color_space::hdr10         {value::hdr10};
+inline constexpr color_space color_space::jpeg          {value::jpeg};
+inline constexpr color_space color_space::bt601_limited {value::bt601_limited};
+inline constexpr color_space color_space::bt601_full    {value::bt601_full};
+inline constexpr color_space color_space::bt709_limited {value::bt709_limited};
+inline constexpr color_space color_space::bt709_full    {value::bt709_full};
+inline constexpr color_space color_space::bt2020_limited{value::bt2020_limited};
+inline constexpr color_space color_space::bt2020_full   {value::bt2020_full};
+inline constexpr color_space color_space::rgb_default   {value::rgb_default};
+inline constexpr color_space color_space::yuv_default   {value::yuv_default};
+
 } // namespace sdl
 
 
@@ -1676,6 +2520,19 @@ public:
       sdl::pixel_format val,
       format_context   &ctx) const
   { return formatter<string_view>::format(val.get_name(), ctx); }
+};
+
+
+template<>
+struct hash<sdl::color_space>
+{
+public:
+  [[nodiscard]]
+  size_t
+  operator()(
+      sdl::color_space val) const
+  noexcept
+  { return hash<sdl::color_space::value>{}(val.get_value()); }
 };
 
 } // namespace std
