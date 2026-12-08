@@ -29,5 +29,8 @@ sdl::main(
   constexpr sdl::rect r2{0, 0, 5, 2};
   sdl::log("{}", sdl::rect::approximately_equal(sdl::rect::bounding(r1, r2), r2));
 
+  sdl::log("{}", sdl::pixel_format::rgba32);
+  sdl::log("{}", sdl::pixel_format::rgba32.get_layout().value().bytes_per_pixel());
+
   return 0;
 }

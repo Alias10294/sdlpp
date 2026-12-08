@@ -1892,6 +1892,13 @@ public:
   noexcept
   = default;
 
+  [[nodiscard]] constexpr
+  bool
+  operator==(
+      value val) const
+  noexcept
+  { return this->get_value() == val; }
+
 
   [[nodiscard]]
   std::string_view
@@ -1903,7 +1910,17 @@ public:
   value
   get_value() const
   noexcept
-  { return value{this->m_val}; }
+  { return static_cast<value>(this->m_val); }
+
+  constexpr
+  operator value() const
+  noexcept
+  { return this->get_value(); }
+
+  constexpr explicit
+  operator SDL_PixelFormat() const
+  noexcept
+  { return this->m_val; }
 
 
   [[nodiscard]] constexpr
@@ -2380,12 +2397,29 @@ public:
   noexcept
   = default;
 
+  [[nodiscard]] constexpr
+  bool
+  operator==(
+      value val) const
+  noexcept
+  { return this->get_value() == val; }
+
 
   [[nodiscard]] constexpr
   value
   get_value() const
   noexcept
   { return value{this->m_val}; }
+
+  constexpr
+  operator value() const
+  noexcept
+  { return this->get_value(); }
+
+  constexpr explicit
+  operator SDL_Colorspace() const
+  noexcept
+  { return this->m_val; }
 
 
   [[nodiscard]] constexpr
