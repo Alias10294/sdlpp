@@ -1,5 +1,5 @@
-#ifndef SDLPP_BLEND_MODE_HPP
-#define SDLPP_BLEND_MODE_HPP
+#ifndef SDLPP_BLENDMODE_HPP
+#define SDLPP_BLENDMODE_HPP
 
 #include <SDL3/SDL_blendmode.h>
 #include <functional>
@@ -187,4 +187,4 @@ public:
   { return hash<sdl::blend_mode::value>{}(val); }
 };
 
-#endif // SDLPP_BLEND_MODE_HPP
+#endif // SDLPP_BLENDMODE_HPP

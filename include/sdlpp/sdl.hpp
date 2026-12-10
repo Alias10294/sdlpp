@@ -2,7 +2,7 @@
 #define SDLPP_SDL_HPP
 
 #include "detail/detail.hpp"
-#include "blend_mode.hpp"
+#include "blendmode.hpp"
 #include "error.hpp"
 #include "hints.hpp"
 #include "init.hpp"
