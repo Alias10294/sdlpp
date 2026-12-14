@@ -2,10 +2,14 @@
 #define SDLPP_SDL_HPP
 
 #include "detail/detail.hpp"
+#include "std/std.hpp"
 #include "blendmode.hpp"
+#include "cpuinfo.hpp"
+#include "data.hpp"
 #include "error.hpp"
 #include "hints.hpp"
 #include "init.hpp"
+#include "iostream.hpp"
 #include "log.hpp"
 #include "memory.hpp"
 #include "pixels.hpp"

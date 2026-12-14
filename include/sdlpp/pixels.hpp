@@ -1807,10 +1807,10 @@ public:
     std::uint8_t cmp_bytes;
     switch (t)
     {
-    case type::arrayu8:  cmp_bytes = 1; break;
-    case type::arrayu16: [[fallthrough]]
+    case type::arrayu8 : cmp_bytes = 1; break;
+    case type::arrayu16:
     case type::arrayf16: cmp_bytes = 2; break;
-    case type::arrayu32: [[fallthrough]]
+    case type::arrayu32:
     case type::arrayf32: cmp_bytes = 4; break;
     default:             throw std::invalid_argument{"invalid array pixel type"};
     }
@@ -1818,11 +1818,11 @@ public:
     std::uint8_t cmp;
     switch (order)
     {
-    case array_order::rgb:  [[fallthrough]]
-    case array_order::bgr:  cmp = 3; break;
-    case array_order::rgba: [[fallthrough]]
-    case array_order::argb: [[fallthrough]]
-    case array_order::bgra: [[fallthrough]]
+    case array_order::rgb :
+    case array_order::bgr : cmp = 3; break;
+    case array_order::rgba:
+    case array_order::argb:
+    case array_order::bgra:
     case array_order::abgr: cmp = 4; break;
     default:                throw std::invalid_argument{"invalid array order"};
     }
@@ -1849,7 +1849,7 @@ public:
 
     switch (t)
     {
-    case type::packed8:  expected_bytes = 1; break;
+    case type::packed8 : expected_bytes = 1; break;
     case type::packed16: expected_bytes = 2; break;
     case type::packed32: expected_bytes = 4; break;
     default:             throw std::invalid_argument{"invalid packed pixel type"};

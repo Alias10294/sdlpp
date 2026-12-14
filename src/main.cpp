@@ -1,9 +1,9 @@
 #include <chrono>
-#include <thread>
 #include <sdlpp/sdl.hpp>
 #include <sdlpp/main/main.hpp>
 
 using namespace std::chrono_literals;
+using namespace sdl::data_literals;
 
 int
 sdl::main(
@@ -31,6 +31,11 @@ sdl::main(
 
   sdl::log("{}", sdl::pixel_format::rgba32);
   sdl::log("{}", sdl::pixel_format::rgba32.get_layout().value().bytes_per_pixel());
+
+  constexpr auto mb{1_MB};
+  constexpr auto b {45_B};
+  constexpr auto d {mb - b};
+  sdl::log("{}", d.count());
 
   return 0;
 }
