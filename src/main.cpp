@@ -1,4 +1,5 @@
 #include <chrono>
+#include <iostream>
 #include <sdlpp/sdl.hpp>
 #include <sdlpp/main/main.hpp>
 
@@ -37,5 +38,13 @@ sdl::main(
   constexpr auto d {mb - b};
   sdl::log("{}", d.count());
 
+  std::array<std::byte, 8> buffer{};
+  auto                     ios   {sdl::iostream::from_writable_bytes(std::as_writable_bytes(std::span{buffer}))};
+
+  ios << std::endian::little << 42
+      << std::endian::big    << 42;
+
+  sdl::log("{}", *reinterpret_cast<int *>(buffer.data()));
+  sdl::log("{}", *reinterpret_cast<int *>(buffer.data() + 4));
   return 0;
 }

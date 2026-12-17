@@ -170,7 +170,7 @@ public:
         this->m_name.c_str(),
         &s_callback,
         static_cast<void *>(this)))
-      throw sdl::error{};
+      throw error{};
   }
 
   hint_observer(hint_observer const &) = delete;
@@ -284,7 +284,7 @@ requires
       &detail::hints::callback<decayed_fn>,
       std::addressof(*it)))
   {
-    sdl::error err{};
+    error err{};
 
     { std::lock_guard lock{mutex};
       callbacks.erase(it);

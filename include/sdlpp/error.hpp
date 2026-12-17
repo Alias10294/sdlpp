@@ -12,16 +12,6 @@
 
 namespace sdl
 {
-class error
-  : public std::runtime_error
-{
-public:
-  error()
-    : std::runtime_error{SDL_GetError()}
-  { }
-};
-
-
 [[nodiscard]] inline
 std::string_view
 get_error()
@@ -73,6 +63,16 @@ set_error(
       "%s",
       msg.c_str());
 }
+
+
+class error
+  : public std::runtime_error
+{
+public:
+  error()
+    : std::runtime_error{get_error().data()}
+  { }
+};
 
 } // namespace sdl
 

@@ -8,9 +8,9 @@
 namespace sdl
 {
 [[nodiscard]] inline
-data::bytes
+data::ubytes
 cache_line_size()
-{ return data::bytes{SDL_GetCPUCacheLineSize()}; }
+{ return data::ubytes{SDL_GetCPUCacheLineSize()}; }
 
 
 [[nodiscard]] inline
@@ -20,27 +20,27 @@ logical_core_count()
 
 
 [[nodiscard]] inline
-data::bytes
+data::ubytes
 simd_alignment()
-{ return data::bytes{SDL_GetSIMDAlignment()}; }
+{ return data::ubytes{SDL_GetSIMDAlignment()}; }
 
 
 [[nodiscard]] inline
-std::optional<data::bytes>
+std::optional<data::ubytes>
 system_page_size()
 {
   auto const res{static_cast<std::size_t>(SDL_GetSystemPageSize())};
   if (!res)
     return std::nullopt;
 
-  return data::bytes{res};
+  return data::ubytes{res};
 }
 
 
 [[nodiscard]] inline
-data::mebibytes
+data::umebibytes
 system_ram()
-{ return data::mebibytes{SDL_GetSystemRAM()}; }
+{ return data::umebibytes{SDL_GetSystemRAM()}; }
 
 
 [[nodiscard]] inline

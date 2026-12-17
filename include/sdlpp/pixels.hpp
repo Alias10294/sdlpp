@@ -886,7 +886,7 @@ public:
     : m_ptr{SDL_CreatePalette(ncolors)}
   {
     if (!this->m_ptr)
-      throw sdl::error{};
+      throw error{};
   }
 
   template<
@@ -1706,7 +1706,7 @@ private:
   {
     auto const *details{SDL_GetPixelFormatDetails(this->m_val)};
     if (!details)
-      throw sdl::error{};
+      throw error{};
 
     return details;
   }

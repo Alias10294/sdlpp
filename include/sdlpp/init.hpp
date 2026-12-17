@@ -85,7 +85,7 @@ requires
       detail::string::get_c(std::forward<Name      >(name)),
       detail::string::get_c(std::forward<Version   >(version)),
       detail::string::get_c(std::forward<Identifier>(identifier))))
-    throw sdl::error{};
+    throw error{};
 }
 
 template<
@@ -102,7 +102,7 @@ requires
   if (!SDL_SetAppMetadataProperty(
       detail::string::get_c(std::forward<Name >(name)),
       detail::string::get_c(std::forward<Value>(value))))
-    throw sdl::error{};
+    throw error{};
 }
 
 template<
@@ -282,7 +282,7 @@ requires
       &detail::init::sync::callback<task_type>,
       static_cast<void *>(&state),
       true))
-    throw sdl::error{};
+    throw error{};
 
   if (state.eptr)
     std::rethrow_exception(state.eptr);
@@ -442,7 +442,7 @@ requires
   if (!success)
   {
     rejected.clear();
-    throw sdl::error{};
+    throw error{};
   }
 }
 

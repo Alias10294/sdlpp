@@ -102,7 +102,7 @@ requires
   if (!SDL_SetLogPriorityPrefix(
       static_cast<SDL_LogPriority>(priority),
       detail::string::get_c(std::forward<Prefix>(prefix))))
-    throw sdl::error{};
+    throw error{};
 }
 
 

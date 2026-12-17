@@ -1,12 +1,8 @@
 #ifndef SDLPP_DATA_HPP
 #define SDLPP_DATA_HPP
 
-#include <concepts>
-#include <cstddef>
-#include <format>
+#include <cstdint>
 #include <ratio>
-#include <string_view>
-#include <type_traits>
 #include "detail/quantity.hpp"
 
 namespace sdl
@@ -26,6 +22,7 @@ struct size_dim
 
 } // namespace detail
 
+
 template<
     typename Rep,
     typename Ratio = std::ratio<1>>
@@ -34,15 +31,24 @@ requires
 using size
 = sdl::detail::quantity<detail::size_dim, Rep, Ratio>;
 
-using bytes     = size<std::size_t>;
-using kilobytes = size<std::size_t, std::kilo>;
-using kibibytes = size<std::size_t,      kibi>;
-using megabytes = size<std::size_t, std::mega>;
-using mebibytes = size<std::size_t,      mebi>;
-using gigabytes = size<std::size_t, std::giga>;
-using gibibytes = size<std::size_t,      gibi>;
-using terabytes = size<std::size_t, std::tera>;
-using tebibytes = size<std::size_t,      tebi>;
+using      bytes = size<std:: int64_t>;
+using     ubytes = size<std::uint64_t>;
+using  kilobytes = size<std:: int64_t, std::kilo>;
+using ukilobytes = size<std::uint64_t, std::kilo>;
+using  kibibytes = size<std:: int64_t,      kibi>;
+using ukibibytes = size<std::uint64_t,      kibi>;
+using  megabytes = size<std:: int64_t, std::mega>;
+using umegabytes = size<std::uint64_t, std::mega>;
+using  mebibytes = size<std:: int64_t,      mebi>;
+using umebibytes = size<std::uint64_t,      mebi>;
+using  gigabytes = size<std:: int64_t, std::giga>;
+using ugigabytes = size<std::uint64_t, std::giga>;
+using  gibibytes = size<std:: int64_t,      gibi>;
+using ugibibytes = size<std::uint64_t,      gibi>;
+using  terabytes = size<std:: int64_t, std::tera>;
+using uterabytes = size<std::uint64_t, std::tera>;
+using  tebibytes = size<std:: int64_t,      tebi>;
+using utebibytes = size<std::uint64_t,      tebi>;
 
 
 using sdl::detail::floor;

@@ -191,7 +191,7 @@ public:
     { ok = SDL_GetRectUnionFloat(&rect1, &rect2, &rrect); }
 
     if (!ok)
-      throw sdl::error{};
+      throw error{};
   }
 
   [[nodiscard]] static
@@ -388,7 +388,7 @@ public:
     }
 
     if (!tmp.empty())
-      throw sdl::error{};
+      throw error{};
 
     return false;
   }
