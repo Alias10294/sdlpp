@@ -642,15 +642,8 @@ public:
     , m_idx{0}
   { }
 
-  constexpr
-  palette_iterator(
-      palette_iterator const &)
-  = default;
-
-  constexpr
-  palette_iterator(
-      palette_iterator &&)
-  = default;
+  constexpr palette_iterator(palette_iterator const &) = default;
+  constexpr palette_iterator(palette_iterator &&)      = default;
 
   constexpr
   palette_iterator(
@@ -673,7 +666,7 @@ public:
 
 
   friend constexpr
-  color
+  value_type
   iter_move(
       palette_iterator it)
   noexcept
@@ -784,10 +777,24 @@ public:
 } // namespace detail::pixels
 
 
+namespace detail::surface // for friend declarations below
+{
+enum class basic_surface_policy : std::uint8_t;
+
+template<
+    basic_surface_policy>
+class basic_surface;
+
+} // namespace detail::surface
+
 class color_palette
 {
   friend color_palette_view<color_palette>;
   friend color_palette_view<color_palette const>;
+
+  template<
+      detail::surface::basic_surface_policy>
+  friend class detail::surface::basic_surface;
 
 public:
   using size_type       = std::size_t;
@@ -962,7 +969,7 @@ public:
   swap(
       color_palette &other)
   noexcept
-  { using std::swap; swap(this->m_ptr, other.m_ptr); }
+  { std::swap(this->m_ptr, other.m_ptr); }
 
   friend constexpr
   void
@@ -1082,7 +1089,6 @@ public:
   { return this->copy(std::forward<ClrRg>(rg), std::ranges::begin(*this)); }
 };
 
-
 template<
     typename Palette>
 requires
@@ -1095,9 +1101,14 @@ class color_palette_view
 
   friend class pixel_format;
 
+  template<
+      detail::surface::basic_surface_policy>
+  friend class detail::surface::basic_surface;
+
   using palette_type
   = Palette;
 
+private:
   static constexpr
   bool
   s_is_const{std::is_const_v<palette_type>};
@@ -1120,7 +1131,7 @@ private:
   base_palette_type *m_ptr;
 
 private:
-  constexpr explicit
+  constexpr
   color_palette_view(
       base_palette_type *ptr)
   noexcept
@@ -1163,7 +1174,7 @@ public:
   swap(
       color_palette_view &other)
   noexcept
-  { using std::swap; swap(this->m_ptr, other.m_ptr); }
+  { std::swap(this->m_ptr, other.m_ptr); }
 
   friend constexpr
   void

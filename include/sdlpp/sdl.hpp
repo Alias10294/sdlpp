@@ -14,6 +14,7 @@
 #include "memory.hpp"
 #include "pixels.hpp"
 #include "rect.hpp"
+#include "surface.hpp"
 #include "timer.hpp"
 #include "version.hpp"
 

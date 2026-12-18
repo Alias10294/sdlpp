@@ -100,8 +100,23 @@ public:
 class iostream_interface;
 
 
+namespace detail::surface // for friend declarations below
+{
+enum class basic_surface_policy : std::uint8_t;
+
+template<
+    basic_surface_policy>
+class basic_surface;
+
+} // namespace detail::surface
+
+
 class iostream
 {
+  template<
+      detail::surface::basic_surface_policy>
+  friend class detail::surface::basic_surface;
+
 public:
   enum class whence
     : std::underlying_type_t<SDL_IOWhence>
@@ -308,6 +323,9 @@ public:
   operator=(
       iostream &&other)
   {
+    if (this == &other)
+      return *this;
+
     this->close();
     this->swap(other);
 
@@ -469,7 +487,6 @@ public:
   [[nodiscard]]
   iostatus
   status() const
-  noexcept
   {
     if (!this->is_open())
       throw std::logic_error{"closed stream"};
