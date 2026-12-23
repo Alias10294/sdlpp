@@ -13,6 +13,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include "detail/owning_policy.hpp"
 #include "data.hpp"
 #include "error.hpp"
 #include "memory.hpp"
@@ -105,7 +106,7 @@ namespace detail::surface // for friend declarations below
 enum class basic_surface_policy : std::uint8_t;
 
 template<
-    basic_surface_policy>
+    owning_policy>
 class basic_surface;
 
 } // namespace detail::surface
@@ -114,7 +115,7 @@ class basic_surface;
 class iostream
 {
   template<
-      detail::surface::basic_surface_policy>
+      detail::owning_policy>
   friend class detail::surface::basic_surface;
 
 public:

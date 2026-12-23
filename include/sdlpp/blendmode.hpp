@@ -147,11 +147,6 @@ public:
   { return this->get_value() == val; }
 
 
-  constexpr
-  operator SDL_BlendMode() const
-  noexcept
-  { return this->m_val; }
-
   [[nodiscard]] constexpr
   value
   get_value() const
@@ -162,6 +157,11 @@ public:
   operator value() const
   noexcept
   { return this->get_value(); }
+
+  explicit constexpr
+  operator SDL_BlendMode() const
+  noexcept
+  { return this->m_val; }
 };
 
 inline constexpr blend_mode blend_mode::none               {value::none};

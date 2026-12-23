@@ -18,6 +18,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include "detail/owning_policy.hpp"
 #include "std/vector.hpp"
 #include "error.hpp"
 
@@ -255,15 +256,15 @@ using color  = basic_color<SDL_Color>;
 using fcolor = basic_color<SDL_FColor>;
 
 
-class color_palette;
+class palette;
 
 
 template<
     typename Palette>
 requires
-    std::same_as<Palette, color_palette>
- || std::same_as<Palette, color_palette const>
-class color_palette_view;
+    std::same_as<Palette, palette>
+ || std::same_as<Palette, palette const>
+class palette_ref;
 
 
 namespace detail::pixels
@@ -271,28 +272,28 @@ namespace detail::pixels
 template<
     typename Palette>
 requires
-    std::same_as<Palette, color_palette>
- || std::same_as<Palette, color_palette const>
+    std::same_as<Palette, palette>
+ || std::same_as<Palette, palette const>
 class palette_iterator;
 
 
 template<
     typename Palette>
 requires
-    std::same_as<Palette, color_palette>
- || std::same_as<Palette, color_palette const>
-class palette_reference
+    std::same_as<Palette, palette>
+ || std::same_as<Palette, palette const>
+class color_ref
 {
-  friend class palette_reference<color_palette>;
-  friend class palette_reference<color_palette const>;
+  friend class color_ref<palette>;
+  friend class color_ref<palette const>;
 
-  friend class palette_iterator<color_palette>;
-  friend class palette_iterator<color_palette const>;
+  friend class palette_iterator<palette>;
+  friend class palette_iterator<palette const>;
 
-  friend class sdl::color_palette;
+  friend class sdl::palette;
 
-  friend class sdl::color_palette_view<color_palette>;
-  friend class sdl::color_palette_view<color_palette const>;
+  friend class sdl::palette_ref<palette>;
+  friend class sdl::palette_ref<palette const>;
 
 private:
   using palette_type
@@ -321,7 +322,7 @@ private:
 
 private:
   constexpr
-  palette_reference(
+  color_ref(
       base_palette_type *ptr,
       int                idx)
   noexcept
@@ -338,7 +339,7 @@ private:
 
 
   constexpr
-  palette_reference
+  color_ref
   set(
       SDL_Color clr) const
   noexcept
@@ -351,14 +352,14 @@ private:
 
 public:
   constexpr
-  palette_reference(
-      palette_reference const &)
+  color_ref(
+      color_ref const &)
   noexcept
   = default;
 
   constexpr
-  palette_reference(
-      palette_reference<sdl::color_palette> const &other)
+  color_ref(
+      color_ref<sdl::palette> const &other)
   noexcept
   requires
       s_is_const
@@ -368,16 +369,16 @@ public:
 
 
   constexpr
-  palette_reference
+  color_ref
   operator=(
-      palette_reference other) const
+      color_ref other) const
   noexcept
   requires
       (!s_is_const)
   { return set(other.get()); }
 
   constexpr
-  palette_reference
+  color_ref
   operator=(
       SDL_Color clr) const
   noexcept
@@ -391,7 +392,7 @@ public:
   [[nodiscard]] constexpr
   bool
   operator==(
-      palette_reference<P> other) const
+      color_ref<P> other) const
   noexcept
   {
     return this->r() == other.r()
@@ -429,7 +430,7 @@ public:
   constexpr
   void
   swap(
-      palette_reference other) const
+      color_ref other) const
   noexcept
   requires
       (!s_is_const)
@@ -438,8 +439,8 @@ public:
   friend constexpr
   void
   swap(
-      palette_reference lhs,
-      palette_reference rhs)
+      color_ref lhs,
+      color_ref rhs)
   noexcept
   requires
       (!s_is_const)
@@ -453,7 +454,7 @@ public:
   { return this->get().r; }
 
   constexpr
-  palette_reference
+  color_ref
   r(
       std::uint8_t val) const
   noexcept
@@ -468,7 +469,7 @@ public:
   { return this->r(); }
 
   constexpr
-  palette_reference
+  color_ref
   red(
       std::uint8_t val) const
   noexcept
@@ -484,7 +485,7 @@ public:
   { return this->get().g; }
 
   constexpr
-  palette_reference
+  color_ref
   g(
       std::uint8_t val) const
   noexcept
@@ -499,7 +500,7 @@ public:
   { return this->g(); }
 
   constexpr
-  palette_reference
+  color_ref
   green(
       std::uint8_t val) const
   noexcept
@@ -515,7 +516,7 @@ public:
   { return this->get().b; }
 
   constexpr
-  palette_reference
+  color_ref
   b(
       std::uint8_t val) const
   noexcept
@@ -530,7 +531,7 @@ public:
   { return this->b(); }
 
   constexpr
-  palette_reference
+  color_ref
   blue(
       std::uint8_t val) const
   noexcept
@@ -546,7 +547,7 @@ public:
   { return this->get().a; }
 
   constexpr
-  palette_reference
+  color_ref
   a(
       std::uint8_t val) const
   noexcept
@@ -561,7 +562,7 @@ public:
   { return this->a(); }
 
   constexpr
-  palette_reference
+  color_ref
   alpha(
       std::uint8_t val) const
   noexcept
@@ -574,17 +575,17 @@ public:
 template<
     typename Palette>
 requires
-    std::same_as<Palette, color_palette>
- || std::same_as<Palette, color_palette const>
+    std::same_as<Palette, palette>
+ || std::same_as<Palette, palette const>
 class palette_iterator
 {
-  friend class palette_iterator<color_palette>;
-  friend class palette_iterator<color_palette const>;
+  friend class palette_iterator<palette>;
+  friend class palette_iterator<palette const>;
 
-  friend class sdl::color_palette;
+  friend class sdl::palette;
 
-  friend class sdl::color_palette_view<color_palette>;
-  friend class sdl::color_palette_view<color_palette const>;
+  friend class sdl::palette_ref<palette>;
+  friend class sdl::palette_ref<palette const>;
 
 private:
   using palette_type
@@ -605,7 +606,7 @@ public:
   using iterator_concept  = std::random_access_iterator_tag;
   using value_type        = color;
   using difference_type   = int;
-  using reference         = detail::pixels::palette_reference<palette_type>;
+  using reference         = detail::pixels::color_ref<palette_type>;
 
   class pointer
   {
@@ -647,7 +648,7 @@ public:
 
   constexpr
   palette_iterator(
-      palette_iterator<sdl::color_palette> const &other)
+      palette_iterator<sdl::palette> const &other)
   noexcept
   requires
       s_is_const
@@ -779,30 +780,28 @@ public:
 
 namespace detail::surface // for friend declarations below
 {
-enum class basic_surface_policy : std::uint8_t;
-
 template<
-    basic_surface_policy>
+    owning_policy>
 class basic_surface;
 
 } // namespace detail::surface
 
-class color_palette
+class palette
 {
-  friend color_palette_view<color_palette>;
-  friend color_palette_view<color_palette const>;
+  friend palette_ref<palette>;
+  friend palette_ref<palette const>;
 
   template<
-      detail::surface::basic_surface_policy>
+      detail::owning_policy>
   friend class detail::surface::basic_surface;
 
 public:
   using size_type       = std::size_t;
   using value_type      = color;
-  using reference       = detail::pixels::palette_reference<color_palette>;
-  using const_reference = detail::pixels::palette_reference<color_palette const>;
-  using iterator        = detail::pixels::palette_iterator <color_palette>;
-  using const_iterator  = detail::pixels::palette_iterator <color_palette const>;
+  using reference       = detail::pixels::color_ref<palette>;
+  using const_reference = detail::pixels::color_ref<palette const>;
+  using iterator        = detail::pixels::palette_iterator<palette>;
+  using const_iterator  = detail::pixels::palette_iterator<palette const>;
 
 private:
   SDL_Palette *m_ptr;
@@ -876,19 +875,19 @@ private:
 
 public:
   constexpr
-  color_palette(
-      color_palette const &)
+  palette(
+      palette const &)
   = delete;
 
   constexpr
-  color_palette(
-      color_palette &&other)
+  palette(
+      palette &&other)
   noexcept
     : m_ptr{std::exchange(other.m_ptr, nullptr)}
   { }
 
   explicit
-  color_palette(
+  palette(
       int ncolors)
     : m_ptr{SDL_CreatePalette(ncolors)}
   {
@@ -898,13 +897,13 @@ public:
 
   template<
       typename ...Clrs>
-  color_palette(
+  palette(
       Clrs &&...clrs)
   requires
       (sizeof...(Clrs) >  0)
    && (std::in_range<int>(sizeof...(Clrs)))
    && (... && std::convertible_to<Clrs, SDL_Color>)
-    : color_palette{static_cast<int>(sizeof...(Clrs))}
+    : palette{static_cast<int>(sizeof...(Clrs))}
   {
     constexpr std::size_t     sz {sizeof...(Clrs)};
     std::array<SDL_Color, sz> arr{std::forward<Clrs>(clrs)...};
@@ -914,19 +913,19 @@ public:
 
   template<
       typename ClrIt>
-  color_palette(
+  palette(
       ClrIt first,
       ClrIt last)
   requires
       std::forward_iterator  <ClrIt>
    && std::sized_sentinel_for<ClrIt, ClrIt>
    && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-    : color_palette{s_verify_for_size(std::ranges::distance(first, last))}
+    : palette{s_verify_for_size(std::ranges::distance(first, last))}
   { this->copy(first, last); }
 
   template<
       typename ClrRg>
-  color_palette(
+  palette(
       std::from_range_t,
       ClrRg &&rg)
   requires
@@ -934,25 +933,25 @@ public:
    && std::ranges::common_range <ClrRg>
    && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
    && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-    : color_palette{std::ranges::begin(rg), std::ranges::end(rg)}
+    : palette{std::ranges::begin(rg), std::ranges::end(rg)}
   { }
 
 
-  ~color_palette()
+  ~palette()
   noexcept
   { SDL_DestroyPalette(this->m_ptr); }
 
 
   constexpr
-  color_palette &
+  palette &
   operator=(
-      color_palette const &)
+      palette const &)
   = delete;
 
   constexpr
-  color_palette &
+  palette &
   operator=(
-      color_palette &&other)
+      palette &&other)
   noexcept
   {
     if (this == &other)
@@ -967,15 +966,15 @@ public:
   constexpr
   void
   swap(
-      color_palette &other)
+      palette &other)
   noexcept
   { std::swap(this->m_ptr, other.m_ptr); }
 
   friend constexpr
   void
   swap(
-      color_palette &lhs,
-      color_palette &rhs)
+      palette &lhs,
+      palette &rhs)
   noexcept
   { lhs.swap(rhs); }
 
@@ -1092,12 +1091,12 @@ public:
 template<
     typename Palette>
 requires
-    std::same_as<Palette, color_palette>
- || std::same_as<Palette, color_palette const>
-class color_palette_view
+    std::same_as<Palette, palette>
+ || std::same_as<Palette, palette const>
+class palette_ref
 {
-  friend class color_palette_view<color_palette>;
-  friend class color_palette_view<color_palette const>;
+  friend class palette_ref<palette>;
+  friend class palette_ref<palette const>;
 
   friend class pixel_format;
 
@@ -1122,65 +1121,65 @@ private:
 public:
   using size_type       = std::size_t;
   using value_type      = color;
-  using reference       = detail::pixels::palette_reference<palette_type>;
-  using const_reference = detail::pixels::palette_reference<palette_type const>;
-  using iterator        = detail::pixels::palette_iterator <palette_type>;
-  using const_iterator  = detail::pixels::palette_iterator <palette_type const>;
+  using reference       = detail::pixels::color_ref<palette_type>;
+  using const_reference = detail::pixels::color_ref<palette_type const>;
+  using iterator        = detail::pixels::palette_iterator<palette_type>;
+  using const_iterator  = detail::pixels::palette_iterator<palette_type const>;
 
 private:
   base_palette_type *m_ptr;
 
 private:
   constexpr
-  color_palette_view(
+  palette_ref(
       base_palette_type *ptr)
   noexcept
     : m_ptr{ptr}
   { }
 
 public:
-  constexpr color_palette_view(color_palette_view const &) = default;
-  constexpr color_palette_view(color_palette_view &&)      = default;
+  constexpr palette_ref(palette_ref const &) = default;
+  constexpr palette_ref(palette_ref &&)      = default;
 
   constexpr
-  color_palette_view(
-      color_palette_view<color_palette> const &other)
+  palette_ref(
+      palette_ref<palette> const &other)
   noexcept
   requires
       s_is_const
-    : color_palette_view{other.m_ptr}
+    : palette_ref{other.m_ptr}
   { }
 
   constexpr
-  color_palette_view(
+  palette_ref(
       palette_type &palette)
-    : color_palette_view{palette.m_ptr}
+    : palette_ref{palette.m_ptr}
   {
     if (!this->m_ptr)
       throw std::invalid_argument{"palette"};
   }
 
   constexpr
-  color_palette_view(
-      color_palette const &&)
+  palette_ref(
+      palette const &&)
   = delete;
 
 
-  constexpr color_palette_view &operator=(color_palette_view const &) = default;
-  constexpr color_palette_view &operator=(color_palette_view &&)      = default;
+  constexpr palette_ref &operator=(palette_ref const &) = default;
+  constexpr palette_ref &operator=(palette_ref &&)      = default;
 
   constexpr
   void
   swap(
-      color_palette_view &other)
+      palette_ref &other)
   noexcept
   { std::swap(this->m_ptr, other.m_ptr); }
 
   friend constexpr
   void
   swap(
-      color_palette_view &lhs,
-      color_palette_view &rhs)
+      palette_ref &lhs,
+      palette_ref &rhs)
   noexcept
   { lhs.swap(rhs); }
 
@@ -1248,7 +1247,7 @@ public:
    && std::forward_iterator  <ClrIt>
    && std::sized_sentinel_for<ClrIt, ClrIt>
    && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-  { return color_palette::s_copy(this->m_ptr, first, last, out).out; }
+  { return palette::s_copy(this->m_ptr, first, last, out).out; }
 
   template<
       typename ClrIt>
@@ -1277,7 +1276,7 @@ public:
    && std::ranges::common_range <ClrRg>
    && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
    && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-  { return color_palette::s_copy(this->m_ptr, std::ranges::begin(rg), std::ranges::end(rg), out); }
+  { return palette::s_copy(this->m_ptr, std::ranges::begin(rg), std::ranges::end(rg), out); }
 
   template<
       typename ClrRg>
@@ -1778,7 +1777,7 @@ public:
     : m_val{static_cast<SDL_PixelFormat>(val)}
   { }
 
-  constexpr explicit
+  explicit constexpr
   pixel_format(
       type                        t,
       std::optional<bitmap_order> order = std::nullopt)
@@ -1809,7 +1808,7 @@ public:
         bits_pp == 8 ? 1 : 0);
   }
 
-  constexpr explicit
+  explicit constexpr
   pixel_format(
       type        t,
       array_order order)
@@ -1928,7 +1927,7 @@ public:
   noexcept
   { return this->get_value(); }
 
-  constexpr explicit
+  explicit constexpr
   operator SDL_PixelFormat() const
   noexcept
   { return this->m_val; }
@@ -2114,7 +2113,7 @@ public:
   [[nodiscard]]
   bool
   has_mapping(
-      color_palette_view<color_palette const> palette) const
+      palette_ref<palette const> palette) const
   noexcept
   {
     if (!this->is_indexed())
@@ -2144,7 +2143,7 @@ public:
   [[nodiscard]]
   std::optional<mapping>
   get_mapping(
-      color_palette_view<color_palette const> palette) const
+      palette_ref<palette const> palette) const
   {
     if (!this->has_mapping(palette))
       return std::nullopt;
@@ -2427,7 +2426,7 @@ public:
   noexcept
   { return this->get_value(); }
 
-  constexpr explicit
+  explicit constexpr
   operator SDL_Colorspace() const
   noexcept
   { return this->m_val; }
@@ -2530,14 +2529,14 @@ template<
     typename Palette>
 inline constexpr
 bool
-enable_view<sdl::color_palette_view<Palette>>
+enable_view<sdl::palette_ref<Palette>>
 = true;
 
 template<
     typename Palette>
 inline constexpr
 bool
-enable_borrowed_range<sdl::color_palette_view<Palette>>
+enable_borrowed_range<sdl::palette_ref<Palette>>
 = true;
 
 } // namespace ranges
