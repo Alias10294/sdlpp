@@ -10,6 +10,7 @@
 #include "hints.hpp"
 #include "init.hpp"
 #include "iostream.hpp"
+#include "loadso.hpp"
 #include "log.hpp"
 #include "memory.hpp"
 #include "pixels.hpp"
