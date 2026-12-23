@@ -256,15 +256,30 @@ using color  = basic_color<SDL_Color>;
 using fcolor = basic_color<SDL_FColor>;
 
 
-class palette;
+class pixel_format;
 
+namespace detail::pixels
+{
+template<
+    owning_policy Policy>
+class basic_palette;
+
+} // namespace detail::pixels
+
+
+using palette
+= detail::pixels::basic_palette<detail::owning_policy::owner>;
 
 template<
-    typename Palette>
+    typename Palette = palette>
 requires
     std::same_as<Palette, palette>
  || std::same_as<Palette, palette const>
-class palette_ref;
+using palette_ref
+= std::conditional_t<
+    std::is_const_v<Palette>,
+    detail::pixels::basic_palette<detail::owning_policy::const_reference>,
+    detail::pixels::basic_palette<detail::owning_policy::reference>>;
 
 
 namespace detail::pixels
@@ -290,10 +305,9 @@ class color_ref
   friend class palette_iterator<palette>;
   friend class palette_iterator<palette const>;
 
-  friend class sdl::palette;
-
-  friend class sdl::palette_ref<palette>;
-  friend class sdl::palette_ref<palette const>;
+  template<
+      owning_policy>
+  friend class basic_palette;
 
 private:
   using palette_type
@@ -582,10 +596,9 @@ class palette_iterator
   friend class palette_iterator<palette>;
   friend class palette_iterator<palette const>;
 
-  friend class sdl::palette;
-
-  friend class sdl::palette_ref<palette>;
-  friend class sdl::palette_ref<palette const>;
+  template<
+      owning_policy>
+  friend class basic_palette;
 
 private:
   using palette_type
@@ -786,36 +799,71 @@ class basic_surface;
 
 } // namespace detail::surface
 
-class palette
+namespace detail::pixels
 {
-  friend palette_ref<palette>;
-  friend palette_ref<palette const>;
+template<
+    owning_policy Policy>
+class basic_palette
+{
+  template<owning_policy> friend class basic_palette;
+  template<owning_policy> friend class detail::surface::basic_surface;
 
-  template<
-      detail::owning_policy>
-  friend class detail::surface::basic_surface;
+  friend class sdl::pixel_format;
+
+private:
+  static constexpr
+  bool
+  s_is_owner{
+      Policy == owning_policy::owner};
+
+  static constexpr
+  bool
+  s_not_const{
+      Policy == owning_policy::owner
+   || Policy == owning_policy::reference};
+
+
+  using palette_type
+  = std::conditional_t<
+      s_not_const,
+      sdl::palette,
+      sdl::palette const>;
 
 public:
   using size_type       = std::size_t;
   using value_type      = color;
-  using reference       = detail::pixels::color_ref<palette>;
-  using const_reference = detail::pixels::color_ref<palette const>;
-  using iterator        = detail::pixels::palette_iterator<palette>;
-  using const_iterator  = detail::pixels::palette_iterator<palette const>;
+  using reference       = color_ref<palette_type>;
+  using const_reference = color_ref<sdl::palette const>;
+  using iterator        = palette_iterator<palette_type>;
+  using const_iterator  = palette_iterator<sdl::palette const>;
 
 private:
   SDL_Palette *m_ptr;
 
 private:
+  template<
+      typename T>
   [[nodiscard]] static constexpr
   int
   s_verify_for_size(
-      std::ptrdiff_t dist)
+      T n)
   {
-    if (dist <= 0 || !std::in_range<int>(dist))
-      throw std::length_error{"violating color_palette size limits"};
+    if (n <= 0 || !std::in_range<int>(n))
+      throw std::length_error{"invalid palette size"};
 
-    return static_cast<int>(dist);
+    return static_cast<int>(n);
+  }
+
+  [[nodiscard]] static
+  SDL_Palette *
+  s_create(
+      size_type ncolors)
+  {
+    auto const res{SDL_CreatePalette(s_verify_for_size(ncolors))};
+    if (!res)
+      throw error{};
+
+    return res;
   }
 
 
@@ -835,9 +883,18 @@ private:
    && std::sized_sentinel_for<ClrIt, ClrIt>
    && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
   {
+    if (out.m_ptr != ptr)
+      throw std::invalid_argument{"foreign palette iterator"};
+
+    auto const sz{ptr ? ptr->ncolors : 0};
+    if (out.m_idx < 0 || out.m_idx > sz)
+      throw std::out_of_range{"invalid output iterator"};
+
     auto       dist{std::ranges::distance(first, last)};
     auto const lim {ptr ? ptr->ncolors - out.m_idx : 0};
 
+    if (dist < 0)
+      throw std::length_error{"invalid color range"};
     if (dist > lim)
     {
       dist = lim;
@@ -852,107 +909,203 @@ private:
         std::contiguous_iterator<ClrIt>
      && std::same_as<std::iter_value_t<ClrIt>, SDL_Color>)
     {
-      SDL_SetPaletteColors(
+      if (!SDL_SetPaletteColors(
           ptr,
           std::to_address(first),
           out.m_idx,
-          n);
+          n))
+        throw error{};
     }
     else
     {
-      SDL_SetPaletteColors(
+      if (!SDL_SetPaletteColors(
           ptr,
           sdl::vector<SDL_Color>{
               std::from_range,
               std::ranges::subrange{first, last}}
              .data(),
           out.m_idx,
-          n);
+          n))
+        throw error{};
     }
 
     return {last, out + n};
   }
 
-public:
-  constexpr
-  palette(
-      palette const &)
-  = delete;
 
   constexpr
-  palette(
-      palette &&other)
+  basic_palette(
+      SDL_Palette *ptr)
   noexcept
+  requires
+      (!s_is_owner)
+    : m_ptr{ptr}
+  { }
+
+public:
+  basic_palette(
+      basic_palette const &)
+  requires
+      s_is_owner
+  = delete;
+
+  basic_palette(
+      basic_palette const &)
+  requires
+      (!s_is_owner)
+  = default;
+
+  constexpr
+  basic_palette(
+      basic_palette &&other)
+  noexcept
+  requires
+      s_is_owner
     : m_ptr{std::exchange(other.m_ptr, nullptr)}
   { }
 
+  basic_palette(
+      basic_palette &&)
+  requires
+      (!s_is_owner)
+  = default;
+
+
   explicit
-  palette(
-      int ncolors)
-    : m_ptr{SDL_CreatePalette(ncolors)}
-  {
-    if (!this->m_ptr)
-      throw error{};
-  }
+  basic_palette(
+      size_type ncolors)
+  requires
+      s_is_owner
+    : m_ptr{s_create(ncolors)}
+  { }
 
   template<
       typename ...Clrs>
-  palette(
+  basic_palette(
       Clrs &&...clrs)
   requires
-      (sizeof...(Clrs) >  0)
+      s_is_owner
+   && (sizeof...(Clrs) > 0)
    && (std::in_range<int>(sizeof...(Clrs)))
    && (... && std::convertible_to<Clrs, SDL_Color>)
-    : palette{static_cast<int>(sizeof...(Clrs))}
+    : basic_palette{sizeof...(Clrs)}
   {
     constexpr std::size_t     sz {sizeof...(Clrs)};
     std::array<SDL_Color, sz> arr{std::forward<Clrs>(clrs)...};
 
-    SDL_SetPaletteColors(this->m_ptr, arr.data(), 0, static_cast<int>(sz));
+    if (!SDL_SetPaletteColors(
+        this->m_ptr,
+        arr.data(),
+        0,
+        static_cast<int>(sz)))
+      throw error{};
   }
 
   template<
       typename ClrIt>
-  palette(
+  basic_palette(
       ClrIt first,
       ClrIt last)
   requires
-      std::forward_iterator  <ClrIt>
+      s_is_owner
+   && std::forward_iterator  <ClrIt>
    && std::sized_sentinel_for<ClrIt, ClrIt>
    && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-    : palette{s_verify_for_size(std::ranges::distance(first, last))}
+    : basic_palette{static_cast<size_type>(s_verify_for_size(std::ranges::distance(first, last)))}
   { this->copy(first, last); }
 
   template<
       typename ClrRg>
-  palette(
+  basic_palette(
       std::from_range_t,
       ClrRg &&rg)
   requires
-      std::ranges::forward_range<ClrRg>
+      s_is_owner
+   && std::ranges::forward_range<ClrRg>
    && std::ranges::common_range <ClrRg>
-   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
-   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-    : palette{std::ranges::begin(rg), std::ranges::end(rg)}
+   && std::sized_sentinel_for<
+          std::ranges::sentinel_t<ClrRg>,
+          std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<
+          std::ranges::range_reference_t<ClrRg>,
+          SDL_Color>
+    : basic_palette{
+          std::ranges::begin(rg),
+          std::ranges::end(rg)}
   { }
 
 
-  ~palette()
-  noexcept
-  { SDL_DestroyPalette(this->m_ptr); }
-
+  constexpr
+  basic_palette(
+      basic_palette<owning_policy::owner> &other)
+  requires
+      (Policy == owning_policy::reference)
+    : m_ptr{other.m_ptr}
+  {
+    if (!this->m_ptr)
+      throw std::invalid_argument{"palette"};
+  }
 
   constexpr
-  palette &
-  operator=(
-      palette const &)
+  basic_palette(
+      basic_palette<owning_policy::owner> const &other)
+  requires
+      (Policy == owning_policy::const_reference)
+    : m_ptr{other.m_ptr}
+  {
+    if (!this->m_ptr)
+      throw std::invalid_argument{"palette"};
+  }
+
+  constexpr
+  basic_palette(
+      basic_palette<owning_policy::reference> const &other)
+  noexcept
+  requires
+      (Policy == owning_policy::const_reference)
+    : m_ptr{other.m_ptr}
+  { }
+
+  basic_palette(
+      basic_palette<owning_policy::owner> const &&)
+  requires
+      (!s_is_owner)
   = delete;
 
-  constexpr
-  palette &
-  operator=(
-      palette &&other)
+
+  ~basic_palette()
   noexcept
+  requires
+      s_is_owner
+  { SDL_DestroyPalette(this->m_ptr); }
+
+  ~basic_palette()
+  noexcept
+  requires
+      (!s_is_owner)
+  = default;
+
+
+  basic_palette &
+  operator=(
+      basic_palette const &)
+  requires
+      s_is_owner
+  = delete;
+
+  basic_palette &
+  operator=(
+      basic_palette const &)
+  requires
+      (!s_is_owner)
+  = default;
+
+  basic_palette &
+  operator=(
+      basic_palette &&other)
+  noexcept
+  requires
+      s_is_owner
   {
     if (this == &other)
       return *this;
@@ -963,20 +1116,54 @@ public:
     return *this;
   }
 
+  basic_palette &
+  operator=(
+      basic_palette &&)
+  requires
+      (!s_is_owner)
+  = default;
+
+
   constexpr
   void
   swap(
-      palette &other)
+      basic_palette &other)
   noexcept
   { std::swap(this->m_ptr, other.m_ptr); }
 
   friend constexpr
   void
   swap(
-      palette &lhs,
-      palette &rhs)
+      basic_palette &lhs,
+      basic_palette &rhs)
   noexcept
   { lhs.swap(rhs); }
+
+
+  [[nodiscard]] constexpr
+  palette_ref<sdl::palette>
+  ref() &
+  requires
+      s_not_const
+  { return *this; }
+
+  [[nodiscard]] constexpr
+  palette_ref<sdl::palette const>
+  ref() const &
+  { return *this; }
+
+  decltype(auto)
+  ref() const &&
+  = delete;
+
+  [[nodiscard]] constexpr
+  palette_ref<sdl::palette const>
+  cref() const &
+  { return this->ref(); }
+
+  decltype(auto)
+  cref() const &&
+  = delete;
 
 
   [[nodiscard]] constexpr
@@ -989,242 +1176,43 @@ public:
   bool
   empty() const
   noexcept
-  { return this->m_ptr == nullptr; }
+  { return this->size() == 0; }
 
 
-  [[nodiscard]] constexpr iterator       begin () noexcept       { return iterator      {this->m_ptr, 0}; }
-  [[nodiscard]] constexpr const_iterator begin () const noexcept { return const_iterator{this->m_ptr, 0}; }
-  [[nodiscard]] constexpr const_iterator cbegin() const noexcept { return this->begin(); }
+  [[nodiscard]] constexpr iterator       begin ()       noexcept requires s_not_const { return iterator      {this->m_ptr, 0}; }
+  [[nodiscard]] constexpr const_iterator begin () const noexcept                      { return const_iterator{this->m_ptr, 0}; }
+  [[nodiscard]] constexpr const_iterator cbegin() const noexcept                      { return this->begin(); }
 
-  [[nodiscard]] constexpr iterator       end () noexcept       { return iterator      {this->m_ptr, static_cast<int>(this->size())}; }
-  [[nodiscard]] constexpr const_iterator end () const noexcept { return const_iterator{this->m_ptr, static_cast<int>(this->size())}; }
-  [[nodiscard]] constexpr const_iterator cend() const noexcept { return this->end(); }
+  [[nodiscard]] constexpr iterator       end ()       noexcept requires s_not_const { return iterator      {this->m_ptr, static_cast<int>(this->size())}; }
+  [[nodiscard]] constexpr const_iterator end () const noexcept                      { return const_iterator{this->m_ptr, static_cast<int>(this->size())}; }
+  [[nodiscard]] constexpr const_iterator cend() const noexcept                      { return this->end(); }
 
 
-  [[nodiscard]] constexpr reference       operator[](size_type idx) noexcept       { return reference      {this->m_ptr, static_cast<int>(idx)}; }
-  [[nodiscard]] constexpr const_reference operator[](size_type idx) const noexcept { return const_reference{this->m_ptr, static_cast<int>(idx)}; }
+  [[nodiscard]] constexpr reference       operator[](size_type idx)       noexcept requires s_not_const { return reference      {this->m_ptr, static_cast<int>(idx)}; }
+  [[nodiscard]] constexpr const_reference operator[](size_type idx) const noexcept                      { return const_reference{this->m_ptr, static_cast<int>(idx)}; }
 
-  [[nodiscard]] constexpr reference       front() noexcept       { return (*this)[0]; }
-  [[nodiscard]] constexpr const_reference front() const noexcept { return (*this)[0]; }
+  [[nodiscard]] constexpr reference       front()       noexcept requires s_not_const { return (*this)[0]; }
+  [[nodiscard]] constexpr const_reference front() const noexcept                      { return (*this)[0]; }
 
-  [[nodiscard]] constexpr reference       back() noexcept       { return (*this)[this->size() - 1]; }
-  [[nodiscard]] constexpr const_reference back() const noexcept { return (*this)[this->size() - 1]; }
+  [[nodiscard]] constexpr reference       back()       noexcept requires s_not_const { return (*this)[this->size() - 1]; }
+  [[nodiscard]] constexpr const_reference back() const noexcept                      { return (*this)[this->size() - 1]; }
+
 
   [[nodiscard]] constexpr
   reference
   at(
       size_type idx)
+  requires
+      s_not_const
   {
     if (idx >= this->size())
       throw std::out_of_range{"at"};
 
-    return operator[](idx);
+    return (*this)[idx];
   }
 
   [[nodiscard]] constexpr
   const_reference
-  at(
-      size_type idx) const
-  {
-    if (idx >= this->size())
-      throw std::out_of_range{"at"};
-
-    return operator[](idx);
-  }
-
-
-  template<
-      typename ClrIt>
-  iterator
-  copy(
-      ClrIt    first,
-      ClrIt    last,
-      iterator out)
-  requires
-      std::forward_iterator  <ClrIt>
-   && std::sized_sentinel_for<ClrIt, ClrIt>
-   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-  { return this->s_copy(this->m_ptr, first, last, out).out; }
-
-  template<
-      typename ClrIt>
-  iterator
-  copy(
-      ClrIt first,
-      ClrIt last)
-  requires
-      std::forward_iterator  <ClrIt>
-   && std::sized_sentinel_for<ClrIt, ClrIt>
-   && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-  { return this->copy(first, last, std::ranges::begin(*this)); }
-
-  template<
-      typename ClrRg>
-  std::ranges::in_out_result<
-      std::ranges::borrowed_iterator_t<ClrRg>,
-      iterator>
-  copy(
-      ClrRg  &&rg,
-      iterator out)
-  requires
-      std::ranges::forward_range<ClrRg>
-   && std::ranges::common_range <ClrRg>
-   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
-   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-  { return this->s_copy(this->m_ptr, std::ranges::begin(rg), std::ranges::end(rg), out); }
-
-  template<
-      typename ClrRg>
-  std::ranges::in_out_result<
-      std::ranges::borrowed_iterator_t<ClrRg>,
-      iterator>
-  copy(
-      ClrRg &&rg)
-  requires
-      std::ranges::forward_range<ClrRg>
-   && std::ranges::common_range <ClrRg>
-   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
-   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-  { return this->copy(std::forward<ClrRg>(rg), std::ranges::begin(*this)); }
-};
-
-template<
-    typename Palette>
-requires
-    std::same_as<Palette, palette>
- || std::same_as<Palette, palette const>
-class palette_ref
-{
-  friend class palette_ref<palette>;
-  friend class palette_ref<palette const>;
-
-  friend class pixel_format;
-
-  template<
-      detail::surface::basic_surface_policy>
-  friend class detail::surface::basic_surface;
-
-  using palette_type
-  = Palette;
-
-private:
-  static constexpr
-  bool
-  s_is_const{std::is_const_v<palette_type>};
-
-  using base_palette_type
-  = std::conditional_t<
-      s_is_const,
-      SDL_Palette const,
-      SDL_Palette>;
-
-public:
-  using size_type       = std::size_t;
-  using value_type      = color;
-  using reference       = detail::pixels::color_ref<palette_type>;
-  using const_reference = detail::pixels::color_ref<palette_type const>;
-  using iterator        = detail::pixels::palette_iterator<palette_type>;
-  using const_iterator  = detail::pixels::palette_iterator<palette_type const>;
-
-private:
-  base_palette_type *m_ptr;
-
-private:
-  constexpr
-  palette_ref(
-      base_palette_type *ptr)
-  noexcept
-    : m_ptr{ptr}
-  { }
-
-public:
-  constexpr palette_ref(palette_ref const &) = default;
-  constexpr palette_ref(palette_ref &&)      = default;
-
-  constexpr
-  palette_ref(
-      palette_ref<palette> const &other)
-  noexcept
-  requires
-      s_is_const
-    : palette_ref{other.m_ptr}
-  { }
-
-  constexpr
-  palette_ref(
-      palette_type &palette)
-    : palette_ref{palette.m_ptr}
-  {
-    if (!this->m_ptr)
-      throw std::invalid_argument{"palette"};
-  }
-
-  constexpr
-  palette_ref(
-      palette const &&)
-  = delete;
-
-
-  constexpr palette_ref &operator=(palette_ref const &) = default;
-  constexpr palette_ref &operator=(palette_ref &&)      = default;
-
-  constexpr
-  void
-  swap(
-      palette_ref &other)
-  noexcept
-  { std::swap(this->m_ptr, other.m_ptr); }
-
-  friend constexpr
-  void
-  swap(
-      palette_ref &lhs,
-      palette_ref &rhs)
-  noexcept
-  { lhs.swap(rhs); }
-
-
-  [[nodiscard]] constexpr
-  size_type
-  size() const
-  noexcept
-  { return this->m_ptr->ncolors; }
-
-  [[nodiscard]] constexpr
-  bool
-  empty() const
-  noexcept
-  { return this->size() == 0; }
-
-
-  [[nodiscard]] constexpr iterator       begin () const noexcept { return iterator      {this->m_ptr, 0}; }
-  [[nodiscard]] constexpr const_iterator cbegin() const noexcept { return const_iterator{this->m_ptr, 0}; }
-
-  [[nodiscard]] constexpr iterator       end () const noexcept { return iterator      {this->m_ptr, this->m_ptr->ncolors}; }
-  [[nodiscard]] constexpr const_iterator cend() const noexcept { return const_iterator{this->m_ptr, this->m_ptr->ncolors}; }
-
-
-  [[nodiscard]] constexpr
-  reference
-  operator[](
-      size_type idx) const
-  noexcept
-  { return reference{this->m_ptr, static_cast<int>(idx)}; }
-
-  [[nodiscard]] constexpr
-  reference
-  front() const
-  noexcept
-  { return (*this)[0]; }
-
-  [[nodiscard]] constexpr
-  reference
-  back() const
-  noexcept
-  { return (*this)[this->size() - 1]; }
-
-  [[nodiscard]] constexpr
-  reference
   at(
       size_type idx) const
   {
@@ -1241,26 +1229,37 @@ public:
   copy(
       ClrIt    first,
       ClrIt    last,
-      iterator out) const
+      iterator out)
   requires
-      (!s_is_const)
+      s_not_const
    && std::forward_iterator  <ClrIt>
    && std::sized_sentinel_for<ClrIt, ClrIt>
    && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-  { return palette::s_copy(this->m_ptr, first, last, out).out; }
+  {
+    return this->s_copy(
+        this->m_ptr,
+        first,
+        last,
+        out).out;
+  }
 
   template<
       typename ClrIt>
   iterator
   copy(
       ClrIt first,
-      ClrIt last) const
+      ClrIt last)
   requires
-      (!s_is_const)
+      s_not_const
    && std::forward_iterator  <ClrIt>
    && std::sized_sentinel_for<ClrIt, ClrIt>
    && std::convertible_to<std::iter_reference_t<ClrIt>, SDL_Color>
-  { return this->copy(first, last, std::ranges::begin(*this)); }
+  {
+    return this->copy(
+        first,
+        last,
+        std::ranges::begin(*this));
+  }
 
   template<
       typename ClrRg>
@@ -1269,14 +1268,24 @@ public:
       iterator>
   copy(
       ClrRg  &&rg,
-      iterator out) const
+      iterator out)
   requires
-      (!s_is_const)
+      s_not_const
    && std::ranges::forward_range<ClrRg>
    && std::ranges::common_range <ClrRg>
-   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
-   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-  { return palette::s_copy(this->m_ptr, std::ranges::begin(rg), std::ranges::end(rg), out); }
+   && std::sized_sentinel_for<
+          std::ranges::sentinel_t<ClrRg>,
+          std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<
+          std::ranges::range_reference_t<ClrRg>,
+          SDL_Color>
+  {
+    return this->s_copy(
+        this->m_ptr,
+        std::ranges::begin(rg),
+        std::ranges::end(rg),
+        out);
+  }
 
   template<
       typename ClrRg>
@@ -1284,15 +1293,25 @@ public:
       std::ranges::borrowed_iterator_t<ClrRg>,
       iterator>
   copy(
-      ClrRg &&rg) const
+      ClrRg &&rg)
   requires
-      (!s_is_const)
+      s_not_const
    && std::ranges::forward_range<ClrRg>
    && std::ranges::common_range <ClrRg>
-   && std::sized_sentinel_for<std::ranges::sentinel_t<ClrRg>, std::ranges::iterator_t<ClrRg>>
-   && std::convertible_to<std::ranges::range_reference_t<ClrRg>, SDL_Color>
-  { return this->copy(std::forward<ClrRg>(rg), std::ranges::begin(*this)); }
+   && std::sized_sentinel_for<
+          std::ranges::sentinel_t<ClrRg>,
+          std::ranges::iterator_t<ClrRg>>
+   && std::convertible_to<
+          std::ranges::range_reference_t<ClrRg>,
+          SDL_Color>
+  {
+    return this->copy(
+        std::forward<ClrRg>(rg),
+        std::ranges::begin(*this));
+  }
 };
+
+} // namespace detail::pixels
 
 
 enum class pixel
@@ -2526,18 +2545,18 @@ namespace std
 namespace ranges
 {
 template<
-    typename Palette>
+    sdl::detail::owning_policy Policy>
 inline constexpr
 bool
-enable_view<sdl::palette_ref<Palette>>
-= true;
+enable_view<sdl::detail::pixels::basic_palette<Policy>>
+= Policy != sdl::detail::owning_policy::owner;
 
 template<
-    typename Palette>
+    sdl::detail::owning_policy Policy>
 inline constexpr
 bool
-enable_borrowed_range<sdl::palette_ref<Palette>>
-= true;
+enable_borrowed_range<sdl::detail::pixels::basic_palette<Policy>>
+= Policy != sdl::detail::owning_policy::owner;
 
 } // namespace ranges
 

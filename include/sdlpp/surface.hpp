@@ -871,13 +871,13 @@ public:
   noexcept
   requires
       s_not_const
-  { return static_cast<std::byte *>(this->m_ptr->pixels); }
+  { return this->m_ptr ? static_cast<std::byte       *>(this->m_ptr->pixels) : nullptr; }
 
   [[nodiscard]] constexpr
   std::byte const *
   begin() const
   noexcept
-  { return static_cast<std::byte const *>(this->m_ptr->pixels); }
+  { return this->m_ptr ? static_cast<std::byte const *>(this->m_ptr->pixels) : nullptr; }
 
   [[nodiscard]] constexpr
   std::byte const *
@@ -1199,7 +1199,7 @@ public:
     if (!fmt.is_indexed())
       return fmt.get_mapping();
 
-    auto const pal{this->color_palette()};
+    auto const pal{this->palette()};
     if (!pal)
       return std::nullopt;
 
@@ -1470,7 +1470,7 @@ public:
 
   [[nodiscard]]
   std::optional<palette_ref<sdl::palette>>
-  color_palette() &
+  palette() &
   requires
       s_not_const
   {
@@ -1483,7 +1483,7 @@ public:
 
   [[nodiscard]]
   std::optional<palette_ref<sdl::palette const>>
-  color_palette() const &
+  palette() const &
   {
     auto const res{SDL_GetSurfacePalette(this->m_ptr)};
     if (!res)
@@ -1493,20 +1493,21 @@ public:
   }
 
   basic_surface &
-  color_palette(
-      sdl::palette &&val)
+  palette(
+      std::optional<palette_ref<sdl::palette>> val)
   requires
       s_not_const
   {
-    if (!SDL_SetSurfacePalette(this->m_ptr, val.m_ptr))
+    if (!SDL_SetSurfacePalette(
+        this->m_ptr,
+        val ? val->m_ptr : nullptr))
       throw error{};
 
-    sdl::palette tmp{std::move(val)}; // actually move the palette
     return *this;
   }
 
   void
-  color_palette() const &&
+  palette() const &&
   = delete;
 
   [[nodiscard]]
@@ -1590,7 +1591,7 @@ public:
 
 
   palette_ref<sdl::palette>
-  recreate_color_palette() &
+  recreate_palette() &
   requires
       s_not_const
   {
