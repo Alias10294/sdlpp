@@ -33,9 +33,9 @@ public:
   constexpr auto operator<=>(version const &) const noexcept = default;
 
 
-  [[nodiscard]] constexpr int major() const noexcept { return this->m_major; }
-  [[nodiscard]] constexpr int minor() const noexcept { return this->m_minor; }
-  [[nodiscard]] constexpr int micro() const noexcept { return this->m_micro; }
+  [[nodiscard]] constexpr int get_major() const noexcept { return this->m_major; }
+  [[nodiscard]] constexpr int get_minor() const noexcept { return this->m_minor; }
+  [[nodiscard]] constexpr int get_micro() const noexcept { return this->m_micro; }
 };
 
 
@@ -75,9 +75,9 @@ struct std::hash<sdl::version>
   noexcept
   {
     return std::hash<int>{}(SDL_VERSIONNUM(
-        version.major(),
-        version.minor(),
-        version.micro()));
+        version.get_major(),
+        version.get_minor(),
+        version.get_micro()));
   }
 };
 
@@ -94,9 +94,9 @@ struct std::formatter<sdl::version>
     auto const out       {std::format_to(
         buffer,
         "{}.{}.{}",
-        version.major(),
-        version.minor(),
-        version.micro())};
+        version.get_major(),
+        version.get_minor(),
+        version.get_micro())};
 
     return std::formatter<std::string_view>::format(
         std::string_view{buffer, out},

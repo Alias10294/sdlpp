@@ -13,6 +13,7 @@
 #include "log.hpp"
 #include "memory.hpp"
 #include "pixels.hpp"
+#include "power.hpp"
 #include "rect.hpp"
 #include "surface.hpp"
 #include "timer.hpp"

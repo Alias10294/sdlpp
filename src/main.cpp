@@ -46,6 +46,14 @@ test_SDL3()
 
   auto const s1{SDL_CreateSurface(10, 10, SDL_PIXELFORMAT_RGBA32)};
   SDL_Log("%d x %d", s1->w, s1->h);
+
+  int pow_remaining;
+  int pow_percentage;
+  SDL_GetPowerInfo(&pow_remaining, &pow_percentage);
+  if (pow_percentage != -1)
+    SDL_Log("remaining battery percentage: %d%%", pow_percentage);
+  if (pow_remaining  != -1)
+    SDL_Log("remaining time estimate:      %ds" , pow_remaining);
 }
 
 static
@@ -85,6 +93,12 @@ test_sdlpp()
 
   sdl::surface const s1{10, 10, sdl::pixel_format::rgba32};
   sdl::log("{} x {}", s1.get_width(), s1.get_height());
+
+  auto const power{sdl::get_power_info()};
+  if (power.has_percentage_estimate    ())
+    sdl::log("remaining battery percentage: {}%", *power.get_percentage_estimate    ());
+  if (power.has_remaining_time_estimate())
+    sdl::log("remaining time estimate:      {}" , *power.get_remaining_time_estimate());
 }
 
 int
