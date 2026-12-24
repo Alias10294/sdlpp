@@ -7,6 +7,7 @@
 #include "cpuinfo.hpp"
 #include "data.hpp"
 #include "error.hpp"
+#include "guid.hpp"
 #include "hints.hpp"
 #include "init.hpp"
 #include "iostream.hpp"
